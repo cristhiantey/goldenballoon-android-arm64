@@ -1,0 +1,36 @@
++ cc -std=c11 -Wall -Wextra -Werror -Iplatform -Iplatform/fast3d tests/test_video_config.c platform/video_config.c platform/pacing_policy.c platform/config_ini.c -lm -pthread -o /tmp/goldenballoon-check-0eecue6q/video_config
++ /tmp/goldenballoon-check-0eecue6q/video_config
+all video_config tests passed
++ cc -std=c11 -Wall -Wextra -Werror -Iplatform -Iplatform/fast3d tests/test_audio_volume.c platform/audio_volume.c -lm -pthread -o /tmp/goldenballoon-check-0eecue6q/audio_volume
++ /tmp/goldenballoon-check-0eecue6q/audio_volume
+audio volume tests passed
++ cc -std=c11 -Wall -Wextra -Werror -Iplatform -Iplatform/fast3d tests/test_pad_router.c platform/pad_router.c -lm -pthread -o /tmp/goldenballoon-check-0eecue6q/pad_router
++ /tmp/goldenballoon-check-0eecue6q/pad_router
+pad_router: PASS
++ cc -std=c11 -Wall -Wextra -Werror -Iplatform -Iplatform/fast3d tests/test_android_output.c platform/android/android_output.c -lm -pthread -o /tmp/goldenballoon-check-0eecue6q/android_output
++ /tmp/goldenballoon-check-0eecue6q/android_output
+android_output: PASS (flags, rumble, real frames, input timeout, PCM limiter)
++ cc -std=c11 -Wall -Wextra -Werror -Iplatform -Iplatform/fast3d tests/test_android_gles_shader.c platform/fast3d/gfx_gles_shader.c -lm -pthread -o /tmp/goldenballoon-check-0eecue6q/gles_affine
++ /tmp/goldenballoon-check-0eecue6q/gles_affine
+GLES affine shader tests passed
++ java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d /tmp/goldenballoon-check-0eecue6q /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/tests/android/JavaSyntaxCheck.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/tests/android/CatalogCheck.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/SettingsCatalog.java
++ java -cp /tmp/goldenballoon-check-0eecue6q JavaSyntaxCheck /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/ExportProvider.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/MenuBlur.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/MobilePrefs.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/MobileUi.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemoteControllerActivity.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemotePadClient.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/SettingsCatalog.java /workspace/scratch/a2d1d24a8089/revision/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/TouchControls.java
+Java syntax: PASS; Android type-check NOT performed
++ java -cp /tmp/goldenballoon-check-0eecue6q org.goldenballoon.mobile.CatalogCheck
++ cc -std=c11 -Wall -Wextra -Werror -Iplatform tests/android/check_catalog.c platform/video_config.c platform/pacing_policy.c platform/config_ini.c -lm -o /tmp/goldenballoon-check-0eecue6q/check_catalog
++ /tmp/goldenballoon-check-0eecue6q/check_catalog
+Android Spanish catalog: PASS (402 schema/choice checks)
++ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 -m unittest discover -s services/android-controller -p test_*.py -v
+test_invalid_and_reordered_input (test_relay.PolicyTests.test_invalid_and_reordered_input) ... ok
+test_auth_route_disconnect_and_slot_reuse (test_relay.RelayTests.test_auth_route_disconnect_and_slot_reuse) ... ok
+test_host_disconnect_closes_pads (test_relay.RelayTests.test_host_disconnect_closes_pads) ... ok
+test_oversize_rejected (test_relay.RelayTests.test_oversize_rejected) ... ok
+test_replay_rejected_and_neutralized (test_relay.RelayTests.test_replay_rejected_and_neutralized) ... ok
+test_room_capacity_and_host_exclusivity (test_relay.RelayTests.test_room_capacity_and_host_exclusivity) ... ok
+test_tls_authentication_and_hostname (test_relay.TlsTests.test_tls_authentication_and_hostname) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.817s
+
+OK
+PASS: ROM-free checks. Full Android compile, device/GPU, JNI lifecycle and TLS internet session remain unverified.
