@@ -1,0 +1,187 @@
+/* mod_registry.h — the ordered set of installed content packs.
+ *
+ * Discovery is read-only and failure-isolating: one unreadable or malformed
+ * pack disables itself and records a reason, and every other pack still loads.
+ * A missing `mods/` directory is the ordinary case and returns success with
+ * zero packs, because the overwhelming majority of installs have none.
+ *
+ * Two traps this module exists to close. The first is silent loss: a pack that
+ * is dropped without a reason looks to the player exactly like a pack that is
+ * loaded and doing nothing, so every rejection lands in the skip table with
+ * text a human can act on. The second is escape: a pack names the files it
+ * overrides, so those names are attacker-controlled input to a path join.
+ * Every path a pack supplies goes through one validator before any filesystem
+ * call, and there is deliberately only one, so a future fix cannot land on one
+ * caller and miss another. That validator is
+ * `mdkr_mod_source_path_is_safe()`; this module used to carry a second, private
+ * copy of it and no longer does, because two validators are exactly the shape
+ * of defect the first one's comment warned about.
+ *
+ * A pack is either a directory or a `.zip`, and past discovery nothing here
+ * knows which: every byte a pack serves is read through `mod_source.h`, so the
+ * two kinds cannot answer differently about what a name resolves to.
+ */
+#ifndef MDKR64_MOD_REGISTRY_H
+#define MDKR64_MOD_REGISTRY_H
+
+#include "mod_manifest.h"
+#include "mod_source.h"
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdint.h>
+
+#define MDKR_MOD_MAX_PACKS 64
+#define MDKR_MOD_PATH_MAX  1024
+
+typedef struct MdkrModEntry {
+    MdkrModManifest manifest;
+    /* The pack directory, or the `.zip` file itself. Either way it is what
+     * `mdkr_mod_source_open(root, is_zip)` takes, which is why the flag next to
+     * it is the same flag that function's parameter is. */
+    char root[MDKR_MOD_PATH_MAX];
+    int  is_zip;
+    /* A Rice/GLideN64 pack: no manifest, textures named by the identity the
+     * running game computes. Its index is built after the entries are sorted,
+     * so this flag is how the second pass knows which roots to walk. */
+    int  is_rice;
+    /* Empty when enabled, authored off, or no relation check has failed. */
+    char disable_reason[128];
+} MdkrModEntry;
+
+/* One texture in a Rice/GLideN64 high-resolution pack.
+ *
+ * A Rice pack has no manifest and no content digests: it names each texture by
+ * an identity the RUNNING GAME computes -- `<rom>#<crc>#<fmt>#<siz>` -- and
+ * nests the files in whatever folders its author chose. So the pack has to be
+ * indexed before any of it can be found, which is what this array is.
+ *
+ * The three variants are the format's own, not an invention here: `_all` is a
+ * complete image; `_rgb` carries colour with `_a` carrying alpha in its RED
+ * channel; and an `_rgb` with no partner is opaque. `_all` wins when a pack
+ * supplies both, because it is the one the author exported last. */
+typedef struct MdkrModRiceTexture {
+    uint32_t crc;
+    int      fmt;
+    int      siz;
+    int      pack;            /* index into entries[] */
+    char    *all;             /* NULL when the pack supplies no _all */
+    char    *rgb;             /* NULL when the pack supplies no _rgb */
+    char    *alpha;           /* NULL when the pack supplies no _a */
+} MdkrModRiceTexture;
+
+typedef struct MdkrModRegistry {
+    MdkrModEntry entries[MDKR_MOD_MAX_PACKS];
+    int          count;
+    char         skip_name[MDKR_MOD_MAX_PACKS][MDKR_MOD_NAME_MAX];
+    char         skip_reason[MDKR_MOD_MAX_PACKS][128];
+    int          skipped;
+    /* Owned here and freed by shutdown(). Empty unless a Rice pack is
+     * installed, so a player with only digest-keyed packs pays nothing. */
+    MdkrModRiceTexture *rice;
+    int                 rice_count;
+    int                 rice_capacity;
+} MdkrModRegistry;
+
+/* Scans `mods_dir`. Returns 0 on success including "directory absent".
+ *
+ * `*reg` is fully overwritten, so an uninitialised registry is safe to pass.
+ * Entries come back sorted ascending by priority, ties broken by ASCII
+ * case-insensitive directory name so the order never depends on what order
+ * the filesystem happened to enumerate. A pack whose manifest sets
+ * `enabled = 0` is still discovered and listed here — the player installed it
+ * and should see it — but never wins a lookup.
+ *
+ * Both shapes a pack can take are discovered here: a subdirectory holding
+ * `pack.ini`, and a `.zip` holding `pack.ini` at its root. Nothing else in
+ * `mods_dir` is a pack, and a loose file that is not a `.zip` is not reported
+ * as a broken one — players keep readmes and screenshots next to their packs.
+ *
+ * The registry itself owns no open file handles: a source is opened for the
+ * manifest read and closed again before this returns. */
+int mdkr_mod_registry_init(MdkrModRegistry *reg, const char *mods_dir);
+/* Enforces manifest requires/conflicts after the player disable list has been
+ * applied. Fail-closed: this function only disables packs, never enables one. */
+int mdkr_mod_registry_validate_relations(MdkrModRegistry *reg);
+void mdkr_mod_registry_shutdown(MdkrModRegistry *reg);
+
+int  mdkr_mod_registry_count(const MdkrModRegistry *reg);
+
+/* Rice/GLideN64 lookup: the texture a pack supplies for the identity the game
+ * just computed, or NULL when no installed pack has it.
+ *
+ * `fmt`/`siz` are the RDP format and size codes of the tile being uploaded,
+ * and they are part of the identity -- the same CRC under a different format
+ * is a different texture, and matching on the CRC alone would hand the
+ * renderer somebody else's picture. */
+const MdkrModRiceTexture *mdkr_mod_registry_rice_lookup(
+    const MdkrModRegistry *reg, uint32_t crc, int fmt, int siz);
+
+/* How many Rice identities an ENABLED pack supplies. Zero when none is
+ * installed or the player switched it off, which is what the texture store
+ * tests before it computes a key at all -- so a disabled pack costs nothing
+ * per texture upload rather than a hash and a failed lookup. */
+int  mdkr_mod_registry_rice_count(const MdkrModRegistry *reg);
+
+/* How many identities the pack at `index` supplies, enabled or not. The panel
+ * shows this per row: a high-resolution pack carries no pack.ini to name a
+ * version or an author, so the texture count is the only thing that
+ * distinguishes "it loaded" from "it loaded and is empty". */
+int  mdkr_mod_registry_pack_rice_count(const MdkrModRegistry *reg, int index);
+const MdkrModEntry *mdkr_mod_registry_entry(const MdkrModRegistry *reg, int i);
+int  mdkr_mod_registry_skipped(const MdkrModRegistry *reg);
+const char *mdkr_mod_registry_skip_reason(const MdkrModRegistry *reg, int i);
+
+/* A pack lookup and the name to read out of it. ZIP sources are borrowed from
+ * a small registry-owned LRU, while a directory source can also be borrowed
+ * from that cache; `owns_source` is kept so close_file remains safe if a future
+ * caller supplies an independently-owned source. `relative` is carried beside
+ * the source so consumers can read the exact name they asked for. */
+typedef struct MdkrModFile {
+    MdkrModSource *source;
+    char           relative[MDKR_MOD_PATH_MAX];
+    /* Index into the registry of the pack that answered, for diagnostics. */
+    int            pack_index;
+    int            owns_source;
+} MdkrModFile;
+
+/* Opens the highest-priority enabled pack that holds `relative_path`, whatever
+ * shape that pack is. Returns 1 and fills `*out` when one does, 0 when none
+ * does — including when the name itself is refused, which is checked before
+ * any pack is touched.
+ *
+ * A small bounded LRU keeps a handful of pack sources open across texture
+ * lookups, avoiding a central-directory reopen for every PNG while guaranteeing
+ * shutdown/rescan releases all handles belonging to this registry. File data
+ * remains streamed into bounded caller buffers; this cache retains container
+ * metadata, not decoded image payloads. */
+int  mdkr_mod_registry_open_file(const MdkrModRegistry *reg,
+                                 const char *relative_path,
+                                 MdkrModFile *out);
+/* Releases what open_file() returned. Safe on a zeroed MdkrModFile and safe to
+ * call twice. */
+void mdkr_mod_registry_close_file(MdkrModFile *file);
+
+/* The OS path of the highest-priority enabled DIRECTORY pack holding
+ * `relative_path`. Returns 1 and fills `out_path` when found, 0 when not.
+ * `relative_path` uses '/' on every platform and goes through
+ * mdkr_mod_source_path_is_safe() before any filesystem call. `out_path` is
+ * emptied on every path that returns 0, so a caller that forgets to check the
+ * return value reads an empty string rather than a stale one.
+ *
+ * Zip packs are invisible here, because an entry inside an archive has no path
+ * for a caller to open. This exists for the one thing a path is still good for
+ * — telling a person where a file came from — and is NOT the way to read pack
+ * content: use mdkr_mod_registry_open_file(), which answers for both kinds. */
+int mdkr_mod_registry_resolve(const MdkrModRegistry *reg,
+                              const char *relative_path,
+                              char *out_path, size_t out_size);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* MDKR64_MOD_REGISTRY_H */
