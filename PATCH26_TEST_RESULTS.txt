@@ -1,0 +1,10 @@
+GOLDEN BALLOON V4.7.1 · PATCH26 — RESULTADOS DE VERIFICACIÓN
+
+PASS — pytest: 81/81 pruebas automatizadas.
+PASS — test de regresión: GameActivity ya no pasa `this` a `MobileUi.text(LinearLayout, ...)`; el indicador usa `new TextView(this)`.
+PASS — sintaxis del wrapper de compilación: `bash -n tools/android/build_v47.sh`.
+PASS — sintaxis Python de las herramientas de build y del nuevo test PATCH26.
+
+CORRECCIÓN — `GameActivity.java`: se elimina la incompatibilidad `GameActivity cannot be converted to LinearLayout`. Se mantiene el texto que informa la ROM/motor, el tamaño, el color, el anclaje y la retirada a los 10 segundos.
+
+NO REALIZADO — compilación Android completa o APK: el entorno no dispone de Android SDK/NDK ni `android.jar`; no se declara que javac haya compilado todo el proyecto Android. La validación final debe hacerse con el SDK/NDK configurado.

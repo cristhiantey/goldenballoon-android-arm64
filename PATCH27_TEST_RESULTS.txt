@@ -1,0 +1,40 @@
+GOLDEN BALLOON V4.7.1 PATCH27 — RESULTADOS REPRODUCIBLES
+
+Fecha de auditoría: 2026-10-29
+
+PRUEBAS AUTOMATIZADAS
+Comando: pytest -q
+Resultado: 86 passed in 2.85s
+Alcance: suites existentes de regresión y contratos; prueba C ejecutable del parser real asset_swap_misc_magic_codes_checked (8 escenarios); prueba C de política nativa de validación ROM (3 rechazos sintéticos); verificación de contratos de selección de motor, logs y badge.
+
+Pruebas nativas añadidas:
+- tests/native/magic_codes_table_test.c: entrada válida; buffer nulo y demasiado corto; tabla vacía; bloque de índices truncado; primer offset incorrecto; offset anterior al payload; offset fuera del recurso; cadenas sin terminación NUL. Ante error se comprueba que el parser no deja swaps parciales.
+- tests/native/rom_validation_policy_test.c: rechaza una imagen sintética con cabecera US 1.0 coincidente pero digest corporal incorrecto; rechaza otra con cabecera US 1.1 coincidente pero digest incorrecto; rechaza una revisión desconocida. Las imágenes son sintéticas y NO son ROMs ni se incluyen en la entrega.
+
+Comandos reproducibles ejecutados:
+- `pytest -q`
+- `bash -n tools/android/build_v47.sh`
+- `python -m py_compile tools/android/package_sdk.py tools/android/build.py tools/android/verify_apk.py tests/test_patch27_magic_codes_table.py`
+
+Comprobaciones de sintaxis:
+- bash -n tools/android/build_v47.sh — PASS
+- python -m py_compile tools/android/package_sdk.py tools/android/build.py tools/android/verify_apk.py tests/test_patch27_magic_codes_table.py — PASS
+
+INSPECCIÓN DEL APK PREVIAMENTE APORTADO
+El archivo GoldenBalloon-Android-multiabi-debhug.apk contiene:
+- lib/arm64-v8a/libmain.so
+- lib/arm64-v8a/libmain_us10.so
+- lib/armeabi-v7a/libmain.so
+- lib/armeabi-v7a/libmain_us10.so
+Comando ejecutado: `python tools/android/verify_apk.py /mnt/data/GoldenBalloon-Android-multiabi-debhug.apk arm64-v8a,armeabi-v7a` — PASS: verifica el tipo de ELF, la máquina y la alineación LOAD de 16 KiB para ARM64.
+Interpretación: solo demuestra que esas bibliotecas se empaquetaron y que el APK antiguo aportado satisface esas comprobaciones estructurales. No demuestra cuál se cargó en la ejecución filmada ni confirma el APK PATCH27.
+
+NO EJECUTADO / PENDIENTE
+Comando reproducible cuando el SDK/NDK esté configurado: `GB_ANDROID_ABIS=arm64-v8a,armeabi-v7a GB_VERSION_CODE=40727 ./tools/android/build_v47.sh`; después verificar el APK generado con `python tools/android/verify_apk.py RUTA_AL_APK arm64-v8a,armeabi-v7a`. Este comando de compilación no se ejecutó en este entorno.
+- Compilación completa Android/Ninja/CMake de ambas bibliotecas con Android NDK: PENDIENTE. No está configurado ANDROID_HOME/ANDROID_SDK_ROOT/ANDROID_NDK_HOME y no se encuentra adb ni gradle disponibles en PATH.
+- Verificación del contenido de un APK PATCH27 recién generado: PENDIENTE (no se generó APK nuevo).
+- Arranque de una ROM legítima US 1.0 cuya huella de imagen completa pase la validación, con primer frame visible: PENDIENTE. No se halló una ROM .z64/.n64/.v64 en los archivos aportados.
+- Regresión US 1.1 en dispositivo para render, audio, controles y recursos: PENDIENTE.
+
+LÍMITE DE CONCLUSIÓN
+No se afirma resuelta la compatibilidad US 1.0 ni la ausencia de regresiones funcionales US 1.1 en dispositivo. La causa estructural concreta de la tabla US 1.0 solo puede declararse cuando el nuevo registro de runtime observe el primer predicado que falla sobre la ROM completa que haya pasado la huella estricta.

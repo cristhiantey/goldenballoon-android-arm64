@@ -1,0 +1,27 @@
+GOLDEN BALLOON V4.7.1 PATCH28 — RESULTADOS DE PRUEBAS
+
+CAUSA RAÍZ
+PASS (análisis del log aportado): v77 muestra entries=29, resource_bytes=960, decrypt_bytes=960 y first_string_offset=118. El layout de dos offsets necesita 118 bytes; el layout de tres offsets utilizado erróneamente por PATCH27 esperaba 176.
+
+PRUEBAS EJECUTADAS
+PASS — `pytest -q`: 82 passed.
+PASS — `tests/test_patch27_magic_codes_table.py`: compila y ejecuta el validador nativo en dos builds, uno normal v80 y uno con `-DVERSION_us_v77`.
+PASS — ambos formatos sintéticos (2 y 3 offsets), 29 entradas v77/960 bytes, layout no soportado, tabla vacía, recurso truncado, offsets antes/después del recurso, primer offset incorrecto, ausencia de NUL y rollback del buffer.
+PASS — `clang -fsyntax-only` de `game/src/menu.c` y `game/src/objects.c` para `VERSION_us_v80` y `VERSION_us_v77` con el conjunto nativo común de includes/defines.
+PASS — `bash -n tools/android/build_v47.sh`.
+PASS — `python3 -m py_compile tools/android/package_sdk.py tools/android/test_v40_native_multiplayer.py`.
+
+NO EJECUTADO / PENDIENTE
+PENDING — compilación Android del APK PATCH28 para arm64-v8a y armeabi-v7a. No hay Android SDK/NDK, `adb`, Gradle ni `sdkmanager` instalados/configurados en este entorno.
+PENDING — inspección del contenido de un APK PATCH28 recién construido; el APK aportado corresponde a una versión anterior.
+PENDING — arranque real de una ROM limpia US 1.0 hasta la primera imagen y pruebas de menú, juego, audio, controles y guardado.
+PENDING — regresión real de US 1.1.
+
+COMANDOS REPRODUCIBLES
+1. Pruebas: `pytest -q`
+2. Sintaxis del empaquetador: `bash -n tools/android/build_v47.sh && python3 -m py_compile tools/android/package_sdk.py tools/android/test_v40_native_multiplayer.py`
+3. Android cuando el SDK/NDK estén instalados: `GB_ANDROID_ABIS=arm64-v8a,armeabi-v7a GB_VERSION_CODE=40728 ./tools/android/build_v47.sh`
+4. Verificación del APK nuevo: `python tools/android/verify_apk.py RUTA_AL_APK arm64-v8a,armeabi-v7a`
+
+INTEGRIDAD
+No se ha incluido ni modificado ninguna ROM comercial. No se afirma que el arranque end-to-end esté confirmado sin la prueba real en dispositivo.

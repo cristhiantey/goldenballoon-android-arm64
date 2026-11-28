@@ -1,0 +1,18 @@
+Golden Balloon V4.7.1 PATCH35 — resultados de verificación
+
+Fuente base: GoldenBalloon V4.7.1 PATCH34. Salida: versionCode 40735; versionName V4.7.1.
+
+Pruebas completadas:
+  - pytest -q: 118 passed, 0 failed.
+  - tools/android/check_revision.py: PASS; compila y ejecuta suites host C, SaveDataManager, parser sintáctico Java, catálogo español (395 checks) y 7 pruebas del servicio Android controller/relay.
+  - bash -n tools/android/build_v47.sh: PASS.
+  - python3 -m py_compile tools/android/package_sdk.py tests/test_v471_patch_40735_xdelta_auto_detection.py: PASS.
+  - dkr-oot64-1.1(sixtyfour).zip: CRC PASS; 1 parche detectado, 429910 bytes, firma D6 C3 C4 00, application header de 160 bytes; source filename apunta a DKR US 1.0.
+  - UI y código: inspección automática antes de decodificar, variantes frente a cadenas, hint de base sin confianza criptográfica, validación final DKR y rechazo de otra revisión: PASS en contratos de fuente.
+
+No ejecutadas / no verificadas:
+  - tools/android/test_xdelta_compat_matrix.py: SKIP (77), no hay binario xdelta3.
+  - No ROM limpia real disponible para aplicar el parche DKR-OOT en este entorno. La captura del usuario muestra el mod preparado en su dispositivo con base US 1.0, salida de 12 MiB y SHA-256 verificado.
+  - Sin ANDROID_HOME/ANDROID_NDK_HOME; no se compiló APK, no se probó en dispositivo y no se verificó la firma.
+
+Identidad: org.goldenballoon.mobile · V4.7.1 · versionCode 40735 · motores us.v77/us.v80 · ARM64/ARMv7. Keystore original no incluida.

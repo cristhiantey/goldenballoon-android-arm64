@@ -1,0 +1,46 @@
+Golden Balloon V4.7.1 — inventario exacto de cambios PATCH33
+
+Comparación byte a byte contra la fuente completa V4.7.1 PATCH32. Elementos distintos: 38 (incluye este inventario).
+
+Estado  | Ruta relativa al directorio raíz de la fuente
+--------------------------------------------------------------------------------------
+MODIFICADO MODIFIED_FILES_MANIFEST.txt
+AÑADIDO   PATCH33_AUDIT_REPORT_ES.md
+AÑADIDO   PATCH33_FIXES_ES.md
+AÑADIDO   PATCH33_TEST_RESULTS.txt
+MODIFICADO PATCH_HISTORY.md
+MODIFICADO android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java
+MODIFICADO android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java
+MODIFICADO android/app/src/main/java/org/goldenballoon/mobile/LegacyModManager.java
+MODIFICADO android/app/src/main/java/org/goldenballoon/mobile/RomBuildInfo.java
+MODIFICADO docs/ROM_REVISIONS.md
+MODIFICADO tests/test_patch19_stabilization.py
+MODIFICADO tests/test_patch20_regressions.py
+MODIFICADO tests/test_patch21_regressions.py
+MODIFICADO tests/test_patch23_responsive_launcher.py
+MODIFICADO tests/test_patch24_rom_us10_mod_compat.py
+MODIFICADO tests/test_patch25_dual_rom_engine.py
+MODIFICADO tests/test_v45_android_contracts.py
+MODIFICADO tests/test_v471_patch_40717_robustness.py
+MODIFICADO tests/test_v471_patch_40729_xdelta_rom_status.py
+AÑADIDO   tests/test_v471_patch_40733_xdelta_zip_base.py
+MODIFICADO tests/test_v47_patch_40703.py
+MODIFICADO tests/test_v47_patch_40704.py
+MODIFICADO tests/test_v47_patch_40705.py
+MODIFICADO tests/test_v47_patch_40706_mods.py
+MODIFICADO tests/test_v47_patch_40707_rocket_lifecycle.py
+MODIFICADO tests/test_v47_patch_40708_rocket_visibility.py
+MODIFICADO tests/test_v47_patch_40709_tracks.py
+MODIFICADO tests/test_v47_patch_40710_content_import.py
+MODIFICADO tests/test_v47_patch_40711_gameplay_texture_optimization.py
+MODIFICADO tests/test_v47_patch_40712_mod_manager.py
+MODIFICADO tests/test_v47_patch_40713_store_legacy.py
+MODIFICADO tests/test_v47_patch_40714_p2p_direct_local.py
+MODIFICADO tests/test_v47_patch_40715_global_matchmaking.py
+MODIFICADO tests/test_v47_patch_40716.py
+MODIFICADO tools/android/build_v47.sh
+MODIFICADO tools/android/package_sdk.py
+MODIFICADO tools/android/test_v40_native_multiplayer.py
+AÑADIDO   PATCH33_MODIFIED_FILES.txt (este inventario)
+
+No se reemplazaron bibliotecas ni el sistema de firma. La clave privada de publicación continúa siendo externa.

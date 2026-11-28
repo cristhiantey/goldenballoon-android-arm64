@@ -1,0 +1,56 @@
+Golden Balloon V4.7.1 PATCH36 — resultados de pruebas (corrección LUT dinámica)
+Fecha: 2026-10-30
+
+1) Suite Python del proyecto
+   Comando: python3 -m pytest -q
+   Resultado: 127 passed
+
+2) Fixture nativa de ROM modificada (compilada durante pytest)
+   Comando base:
+     cc -std=c99 -Wall -Wextra -Werror -Iplatform \
+       tests/test_rom_dynamic_lut.c platform/rom_id.c \
+       platform/rom_validation.c platform/sha1.c platform/sha256.c \
+       -o /tmp/rom_dynamic_lut_test
+   Caso válido:
+     OK build=us.v77 lut=0xE1240 end=0xB5A740 count=50
+   Casos de rechazo: LUT ambigua, LUT truncada, count que excede 0xD0,
+   offsets no monótonos, título de otro juego, PAL/JPN incompatibles con la
+   base US 1.0 declarada y conflicto de CRC frente a cabecera.
+
+3) Espejo nativo/web
+   Comando: python3 tests/check_rom_revision.py
+   Resultado: PASS; 5 filas C/JS idénticas (build, país, revisión, CRC, LUT,
+   ROM_END y soporte) y 8 casos de decisión de cabecera idénticos, incluyendo
+   CRC prioritario, NEDE/0x10, título no DKR y países/revisiones incompatibles.
+
+4) Compilación host estricta de módulos C
+   cc -std=c99 -Wall -Wextra -Werror -Iplatform -c platform/rom_id.c
+   cc -std=c99 -Wall -Wextra -Werror -Iplatform -c platform/rom_validation.c
+   cc -std=c99 -Wall -Wextra -Werror -Iplatform -Igame/include -Igame/src \
+      -c platform/modern_character_gameplay_profile.c
+   Resultado: PASS, sin warnings/errores.
+
+5) JNI, espejo web y seguridad
+   `legacy_delta_jni.c`: sintaxis C/JNI aprobada con los headers JNI del JDK y
+   un header xdelta3 local de declaraciones (sin link ni ejecución del decoder).
+   `node --check dist/web/rom-id.js`: PASS.
+   `bash tools/check_no_rom.sh`: PASS; no hay archivos ROM ni secuencia de
+   cabecera N64 incrustada.
+
+6) Verificación Android sin dispositivo
+   `python3 tools/android/check_revision.py`: PASS para pruebas C host,
+   save-data host, parseo Java, catálogo español (395 comprobaciones) y 7
+   pruebas Python del controlador. El parseo Java no es type-check completo
+   contra android.jar ni prueba de build Android.
+
+7) No verificado
+   - No están presentes los archivos `us.v77` ni `kazooie_-_syeo.xdelta`; no se
+     ejecutó el parche real ni se confirmó su LUT real en 0xE1240.
+   - No hay Android SDK/NDK configurado, así que no se generó un APK nuevo ni se
+     enlazó/ejecutó el JNI con el xdelta3 real.
+   - No se probó render, audio, guardados, carreras completas ni sesión Android
+     en dispositivo. El APK subido corresponde al binario previo y no incorpora
+     los cambios de fuente de esta corrección.
+
+La fixture de 0xB5A740 es sintética, creada en memoria en tiempo de prueba; no
+contiene una ROM real ni sustituye la integración XDelta solicitada.

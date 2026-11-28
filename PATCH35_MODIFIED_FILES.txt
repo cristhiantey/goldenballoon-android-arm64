@@ -1,0 +1,42 @@
+Golden Balloon V4.7.1 PATCH35
+Comparación directa con GoldenBalloon-V4.7.1-PATCH34-SOURCE.zip
+
+MODIFIED: MODIFIED_FILES_MANIFEST.txt
+ADDED: PATCH35_AUDIT_REPORT_ES.md
+ADDED: PATCH35_FIXES_ES.md
+ADDED: PATCH35_TEST_RESULTS.txt
+MODIFIED: PATCH_HISTORY.md
+MODIFIED: android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java
+MODIFIED: android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java
+MODIFIED: android/app/src/main/java/org/goldenballoon/mobile/LegacyModManager.java
+MODIFIED: docs/ROM_REVISIONS.md
+MODIFIED: platform/android/legacy_delta_jni.c
+ADDED: tests/fixtures/dkr_oot64_sample_metadata.json
+MODIFIED: tests/test_patch19_stabilization.py
+MODIFIED: tests/test_patch20_regressions.py
+MODIFIED: tests/test_patch21_regressions.py
+MODIFIED: tests/test_patch23_responsive_launcher.py
+MODIFIED: tests/test_patch25_dual_rom_engine.py
+MODIFIED: tests/test_v45_android_contracts.py
+MODIFIED: tests/test_v471_patch_40717_robustness.py
+MODIFIED: tests/test_v471_patch_40729_xdelta_rom_status.py
+MODIFIED: tests/test_v471_patch_40733_xdelta_zip_base.py
+MODIFIED: tests/test_v471_patch_40734_xdelta_variants.py
+ADDED: tests/test_v471_patch_40735_xdelta_auto_detection.py
+MODIFIED: tests/test_v47_patch_40703.py
+MODIFIED: tests/test_v47_patch_40704.py
+MODIFIED: tests/test_v47_patch_40705.py
+MODIFIED: tests/test_v47_patch_40706_mods.py
+MODIFIED: tests/test_v47_patch_40707_rocket_lifecycle.py
+MODIFIED: tests/test_v47_patch_40708_rocket_visibility.py
+MODIFIED: tests/test_v47_patch_40709_tracks.py
+MODIFIED: tests/test_v47_patch_40710_content_import.py
+MODIFIED: tests/test_v47_patch_40711_gameplay_texture_optimization.py
+MODIFIED: tests/test_v47_patch_40712_mod_manager.py
+MODIFIED: tests/test_v47_patch_40713_store_legacy.py
+MODIFIED: tests/test_v47_patch_40714_p2p_direct_local.py
+MODIFIED: tests/test_v47_patch_40715_global_matchmaking.py
+MODIFIED: tests/test_v47_patch_40716.py
+MODIFIED: tools/android/build_v47.sh
+MODIFIED: tools/android/package_sdk.py
+MODIFIED: tools/android/test_v40_native_multiplayer.py

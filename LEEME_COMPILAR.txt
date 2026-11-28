@@ -1,0 +1,4 @@
+Golden Balloon Android V4.0 RUNTIME FINAL — LIGHT SOURCE
+
+Compilación recomendada:
+python3 tools/android/build.py --sdk-only --install-sdk --abis arm64-v8a,armeabi-v7a --jobs 2

@@ -1,0 +1,44 @@
+Golden Balloon V4.7.1 PATCH36 — archivos modificados o añadidos
+Referencia: ZIP `GoldenBalloon-V4.7.1-PATCH36-COMPILE-FIX-SOURCE.zip` recibido.
+
+MODIFICADOS
+- PATCH36_AUDIT_REPORT_ES.md
+- PATCH36_COMPILER_TEST_RESULTS.txt
+- PATCH36_FIXES_ES.md
+- PATCH36_TEST_RESULTS.txt
+- PATCH36_MODIFIED_FILES.txt
+- PATCH_HISTORY.md
+- android/app/src/main/java/org/goldenballoon/mobile/LegacyModManager.java
+- docs/ROM_REVISIONS.md
+- game/src/asset_loading.c
+- platform/android/legacy_delta_jni.c
+- platform/modern_character_gameplay_profile.c
+- platform/rom_id.c
+- platform/rom_id.h
+- platform/rom_io.c
+- platform/rom_validation.c
+- platform/rom_validation.h
+- platform/segment_consts.c
+- tests/test_patch24_rom_us10_mod_compat.py
+- tests/test_v471_patch_40717_robustness.py
+- tests/test_v471_patch_40729_xdelta_rom_status.py
+- tests/test_v471_patch_40733_xdelta_zip_base.py
+- tests/test_v471_patch_40734_xdelta_variants.py
+- tests/test_v471_patch_40735_xdelta_auto_detection.py
+- tests/test_v471_patch_40736_variable_rom.py
+- tests/test_v47_patch_40716.py
+
+AÑADIDOS
+- dist/web/rom-id.js — espejo de identificación para web
+- tests/check_rom_revision.py — paridad de tablas y decisiones C/JS
+- tests/test_patch36_dynamic_rom_lut.py — pruebas pytest de LUT dinámica
+- tests/test_rom_dynamic_lut.c — fixtures nativas sintéticas sin volcado ROM
+- tests/test_rom_id_mirror.c — cabeceras sintéticas para comparar C/JS
+- tools/check_no_rom.sh — guard de imágenes ROM/firma de cartucho
+
+CONSERVADOS SIN CAMBIO DE IDENTIDAD
+- `applicationId`: org.goldenballoon.mobile
+- `versionName`: V4.7.1
+- `versionCode`: 40736 (PATCH36)
+- Firma de distribución: externa al ZIP de fuente
+- Firma JNI de `LegacyDelta.nativeApplyXdelta`: sin cambios

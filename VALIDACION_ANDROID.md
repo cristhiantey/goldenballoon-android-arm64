@@ -21,7 +21,6 @@ Fecha: 12 de septiembre de 2026. Plataforma anfitriona: Linux x86_64.
 | `tests/check_address_domains.py` del proyecto original | PASS: conversiones controladas en límites de direcciones |
 | Test C de adaptación de interpolación afín | PASS, incluye errores de capacidad y correspondencia de variables |
 | 12 pares de shaders de combinadores + filtro de salida + mapa de sombras | Compilaron y enlazaron en OpenGL ES 3.2 Mesa 25.2.8 |
-| Cuaderno de Colab | JSON válido y sintaxis de celdas Python comprobada |
 
 El APK entregado usa la ruta SDK directa y contiene el mismo código final verificado. SHA-256:
 
@@ -33,7 +32,7 @@ Los registros abreviados están en `validation/`. Los símbolos de las bibliotec
 
 No hubo ROM ni teléfono conectado. No se verificaron carreras, gráficos finales, tiempo de carga, FPS, audio, consumo, temperatura, entrada táctil física, mando, suspensión real, restauración de contexto EGL ni guardados mediante una partida real. Mesa sirve para detectar errores de sintaxis/enlace de GLSL, no certifica un controlador Mali o Adreno. La matriz de 14 pares es representativa, no exhaustiva.
 
-El procedimiento de Colab ejecuta la ruta SDK directa que sí terminó aquí, pero no se lanzó dentro del servicio Colab. No se ejecutaron Docker, GitHub Actions, Windows, macOS ni iOS. No se declara compatibilidad con todas las GPUs o con cualquier entorno sin requisitos.
+El cuaderno de Google Colab se distribuye externamente y no forma parte de este ZIP. El log de Colab recibido el 19 de septiembre de 2026 mostró que los checks C/Java llegaron hasta la validación del catálogo; esta revisión corrige ese transporte para que el catálogo no dependa de stdout del JVM. La compilación completa todavía debe confirmarse en una nueva ejecución real de Colab.
 
 ## Correcciones específicas
 

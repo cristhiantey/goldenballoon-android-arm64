@@ -1,0 +1,951 @@
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/V3_2_LOCAL_MULTIPLAYER.md /mnt/data/gbv32/GoldenBalloon-Android-ARM64/V3_2_LOCAL_MULTIPLAYER.md
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/V3_2_LOCAL_MULTIPLAYER.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/V3_2_LOCAL_MULTIPLAYER.md	2026-09-27 05:11:30.422820270 +0000
+@@ -0,0 +1,54 @@
++# Golden Balloon Android V3.2 — Local Multiplayer
++
++V3.2 parte directamente de V3.1.1 Gold UI y conserva sus funciones existentes. El cambio principal sustituye el antiguo mando por servidor/TLS por multijugador local entre teléfonos cercanos.
++
++## Qué implementa
++
++- Wi‑Fi Direct sin router ni servidor de Internet.
++- Bluetooth clásico mediante RFCOMM como alternativa local.
++- Un teléfono host ejecuta el juego y conserva la simulación/renderizado del port.
++- Hasta tres teléfonos invitados se asignan automáticamente a los puertos 2, 3 y 4.
++- Los invitados usan una pantalla de mando local y no necesitan importar una ROM.
++- Las entradas llegan al backend nativo existente y alimentan los puertos reales del juego; el multijugador/split-screen se selecciona dentro del juego en el host.
++- Al perder una conexión, el puerto afectado vuelve a estado neutro para evitar botones o stick atascados.
++- No hay cuenta, token, dominio, relay, HTTP ni TLS para el multijugador.
++
++> V3.2 no ejecuta una copia sincronizada del juego en cada teléfono. El host es autoritativo y renderiza el split-screen; los otros teléfonos funcionan como mandos inalámbricos de jugadores adicionales.
++
++## Cómo usar Wi‑Fi Direct
++
++1. En el teléfono host inicia el juego y abre `Configuración > General > Multijugador local · V3.2`.
++2. Pulsa `Crear sala · Wi‑Fi Direct` y concede el permiso de dispositivos cercanos/ubicación cuando Android lo solicite.
++3. En cada teléfono invitado abre el launcher y entra en `Mando local · Wi‑Fi Direct / Bluetooth`.
++4. Pulsa `Wi‑Fi Direct`, selecciona el teléfono host y acepta cualquier diálogo de Android.
++5. El host mostrará `Jugador 2`, `Jugador 3` o `Jugador 4` al conectar cada invitado.
++6. En el juego del host entra al modo multijugador original y elige la cantidad de jugadores conectados.
++
++En Android 12 o anteriores, Wi‑Fi Direct puede requerir además que la ubicación del sistema esté activada durante el descubrimiento de pares.
++
++## Cómo usar Bluetooth
++
++1. Empareja previamente los teléfonos desde los ajustes Bluetooth de Android.
++2. En el host inicia el juego y pulsa `Crear sala · Bluetooth`. Acepta la visibilidad Bluetooth si Android la solicita.
++3. En el invitado abre `Mando local · Wi‑Fi Direct / Bluetooth`, pulsa `Bluetooth` y selecciona el teléfono host emparejado.
++4. El host asignará automáticamente el invitado al siguiente puerto libre.
++
++## Protocolo local
++
++- Wi‑Fi Direct: TCP local, puerto 37232, únicamente sobre la interfaz/red local creada por Android Wi‑Fi P2P.
++- Bluetooth: RFCOMM con UUID de aplicación dedicado.
++- Handshake versionado `GBV2` y asignación de asiento por el host.
++- Muestras de entrada a 50 Hz (20 ms), número de secuencia y validación de rangos.
++- Timeout de entrada en el backend nativo libera botones/stick; desconexión explícita elimina el asiento.
++
++## Compatibilidad
++
++La fuente mantiene la compilación multi-ABI de V3.1.1 para `arm64-v8a` y `armeabi-v7a`, minSdk 26 y targetSdk 35. Wi‑Fi Direct y Bluetooth se declaran como características opcionales: el juego puede seguir funcionando en dispositivos que no tengan uno de esos transportes.
++
++## Compilar
++
++```bash
++python3 tools/android/build.py --sdk-only --install-sdk --abis arm64-v8a,armeabi-v7a --jobs 2
++```
++
++Esta sesión no pudo completar la descarga del Android SDK por un fallo DNS del entorno de compilación. El log `GoldenBalloon-V3.2-build.log` conserva el error exacto; no se presenta un APK como compilado cuando no lo fue.
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/AndroidManifest.xml /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/AndroidManifest.xml
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/AndroidManifest.xml	2026-09-25 13:45:24.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/AndroidManifest.xml	2026-09-27 05:03:30.525724572 +0000
+@@ -4,7 +4,20 @@
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+     <uses-permission android:name="android.permission.INTERNET" />
++    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
++    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
++    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
++    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
++    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
++    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
++    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
++    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
++    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
++    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
++    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
++    <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
++    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+     <application android:label="Golden Balloon" android:icon="@drawable/ic_launcher"
+@@ -16,7 +29,7 @@
+                 <category android:name="android.intent.category.LAUNCHER" />
+             </intent-filter>
+         </activity>
+-        <activity android:name=".RemoteControllerActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
++        <activity android:name=".LocalControllerActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
+         <activity android:name=".GameActivity" android:exported="false"
+             android:process=":game" android:screenOrientation="sensorLandscape"
+             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|navigation|density"
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java	2026-09-25 17:23:00.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java	2026-09-27 05:03:01.090544072 +0000
+@@ -45,7 +45,8 @@
+     private MobilePrefs prefs;
+     private volatile boolean menu, foreground, editing;
+     private long sampleTime, sampleFrames;
+-    private RemotePadClient remote;
++    private LocalPadLink.Host localHost;
++    private String localHostStatus="Inactivo";
+     private ImageView blurred;
+     private int blurGeneration;
+     private final InputManager.InputDeviceListener controllerListener = new InputManager.InputDeviceListener() {
+@@ -264,13 +265,22 @@
+             } catch(Exception ex) { Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show(); }
+         }
+     }
+-    void configureRemote() {
+-        RemotePadClient.configure(this, true, client -> {
+-            if (remote != null) remote.close(); remote=client; remote.start();
++    void startLocalMultiplayer(LocalPadLink.Mode mode) {
++        disconnectLocalMultiplayer();
++        if(!LocalPadLink.ensurePermissions(this,mode))return;
++        localHost=new LocalPadLink.Host(this,mode,message -> {
++            localHostStatus=message;
++            Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
+         });
++        localHost.start();
++        localHostStatus=mode==LocalPadLink.Mode.WIFI_DIRECT ? "Iniciando Wi‑Fi Direct…" : "Iniciando Bluetooth…";
+     }
+-    void disconnectRemote() { if (remote != null) { remote.close(); remote=null; } }
+-    void quitGame() { disconnectRemote(); SDLActivity.nativeSendQuit(); }
++    void disconnectLocalMultiplayer() {
++        if(localHost!=null){localHost.close();localHost=null;}
++        localHostStatus="Inactivo";
++    }
++    String localMultiplayerStatus(){return localHost==null?localHostStatus:localHost.summary();}
++    void quitGame() { disconnectLocalMultiplayer(); SDLActivity.nativeSendQuit(); }
+     private final java.util.concurrent.ConcurrentHashMap<Integer,Vibrator> activeMotors=new java.util.concurrent.ConcurrentHashMap<>();
+     private Vibrator controllerMotor(int id) {
+         InputDevice device=InputDevice.getDevice(id);
+@@ -324,7 +334,7 @@
+     }
+     @Override protected void onPause() {
+         foreground=false; ui.removeCallbacks(telemetry); unregisterControllerListener(); if (controls != null) controls.reset();
+-        stopControllerRumble(); disconnectRemote(); applyMobile(); super.onPause();
++        stopControllerRumble(); applyMobile(); super.onPause();
+     }
+     @Override public void onWindowFocusChanged(boolean focus) {
+         // Our modal owns focus, but the engine must keep servicing the settings
+@@ -340,7 +350,7 @@
+     @Override public void onBackPressed() { if (editing) gear.performClick(); else openSettings(); }
+     @Override protected void onDestroy() {
+         ++blurGeneration;
+-        ui.removeCallbacksAndMessages(null); unregisterControllerListener(); disconnectRemote(); stopControllerRumble();
++        ui.removeCallbacksAndMessages(null); unregisterControllerListener(); disconnectLocalMultiplayer(); stopControllerRumble();
+         if (controls != null) controls.reset(); super.onDestroy();
+         android.os.Process.killProcess(android.os.Process.myPid());
+     }
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java	2026-09-25 17:21:38.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java	2026-09-27 05:03:14.308124457 +0000
+@@ -101,10 +101,12 @@
+         MobileUi.button(update,"Abrir Update",()->game.startActivity(new android.content.Intent(game,UpdateActivity.class)));
+         LinearLayout appearance=section(pages.get("General"),"Apariencia");
+         MobileUi.button(appearance,"Personalizar colores",() -> openThemeDialog(root,status));
+-        LinearLayout online=section(pages.get("General"),"Conexión experimental");
+-        MobileUi.text(online,"Un teléfono ejecuta la partida; los demás envían controles mediante tu servidor TLS. No transmite imagen ni audio.",13);
+-        MobileUi.button(online,"Configurar servidor y abrir sala",game::configureRemote);
+-        MobileUi.button(online,"Desconectar mandos remotos",game::disconnectRemote);
++        LinearLayout local=section(pages.get("General"),"Multijugador local · V3.2");
++        MobileUi.text(local,"Sin servidor ni Internet. Este teléfono funciona como host y los teléfonos invitados controlan los puertos 2–4 del multijugador original. La partida y el split-screen se renderizan en el host.",13);
++        MobileUi.text(local,"Estado: "+game.localMultiplayerStatus(),13);
++        MobileUi.button(local,"Crear sala · Wi‑Fi Direct",()->game.startLocalMultiplayer(LocalPadLink.Mode.WIFI_DIRECT));
++        MobileUi.button(local,"Crear sala · Bluetooth",()->game.startLocalMultiplayer(LocalPadLink.Mode.BLUETOOTH));
++        MobileUi.button(local,"Cerrar sala local",game::disconnectLocalMultiplayer);
+         LinearLayout compatibility=section(pages.get("General"),"Compatibilidad");
+         MobileUi.text(compatibility,"Android 8 o posterior · ARM64 y ARMv7 · OpenGL ES 3.0 o superior. El perfil ligero reduce la carga en dispositivos modestos. La compatibilidad real depende del controlador gráfico.",13);
+         MobileUi.button(compatibility,"Volver al inicio",() -> {if(!pending){dialog.dismiss();game.quitGame();}});
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java	2026-09-25 17:23:00.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java	2026-09-27 05:06:21.089544937 +0000
+@@ -32,7 +32,7 @@
+         LinearLayout top=new LinearLayout(this);top.setGravity(android.view.Gravity.END);box.addView(top);
+         Button gear=GoldUi.button(top,"⚙",false,this::launcherSettings);gear.setContentDescription("Configuración del launcher");gear.setLayoutParams(new LinearLayout.LayoutParams(MobileUi.dp(this,52),MobileUi.dp(this,52)));
+         android.view.View logo=GoldUi.logo(this);logo.setContentDescription("Golden Balloon");box.addView(logo,new LinearLayout.LayoutParams(-1,MobileUi.dp(this,132)));
+-        TextView subtitle=MobileUi.text(box,"Tu carrera. Tus controles.\nV3.1.1 Experimental · Android "+android.os.Build.VERSION.RELEASE+" · ARM",16);subtitle.setGravity(android.view.Gravity.CENTER);subtitle.setTextColor(GoldUi.TEXT);
++        TextView subtitle=MobileUi.text(box,"Tu carrera. Tus controles.\nV3.2 Local Multiplayer · Experimental · Android "+android.os.Build.VERSION.RELEASE+" · ARM",16);subtitle.setGravity(android.view.Gravity.CENTER);subtitle.setTextColor(GoldUi.TEXT);
+         play=GoldUi.button(box,"▶  INICIAR JUEGO",true,this::validateAndPlay);play.setTextSize(22);
+         LinearLayout choices=GoldUi.panel(box);
+         Spinner profile=new Spinner(this);profile.setAdapter(MobileUi.choices(this,new String[]{"Rendimiento · Automático","Gama baja · 30 FPS","Gama ultra baja · inicio mínimo"}));
+@@ -53,7 +53,7 @@
+         MobileUi.text(info,"Requiere OpenGL ES 3.0 y ROM US 1.1 o EU 1.1 de 12 MiB. No se incluyen ROMs.\nMando: "+ControllerStatusView.describe(this),14);
+         MobileUi.text(box,"HERRAMIENTAS",17).setTextColor(GoldUi.GOLD);
+         LinearLayout tools=new LinearLayout(this);box.addView(tools);
+-        add(tools,"Mando por internet",()->{cancelAutoStart();startActivity(new Intent(this,RemoteControllerActivity.class));});
++        add(tools,"Mando local · Wi‑Fi Direct / Bluetooth",()->{cancelAutoStart();startActivity(new Intent(this,LocalControllerActivity.class));});
+         add(tools,"Compartir registros",()->{cancelAutoStart();export(false);});
+         add(tools,"Exportar partidas guardadas",()->{cancelAutoStart();export(true);});
+         equalButtons(tools);
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LocalControllerActivity.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LocalControllerActivity.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LocalControllerActivity.java	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LocalControllerActivity.java	2026-09-27 05:02:38.735048226 +0000
+@@ -0,0 +1,55 @@
++package org.goldenballoon.mobile;
++
++import android.app.*;
++import android.os.Bundle;
++import android.view.*;
++import android.widget.*;
++
++/** Controller-only mode for V3.2 local multiplayer. No ROM is required here. */
++public final class LocalControllerActivity extends Activity {
++    private LocalPadLink.Client client;
++    private TouchControls controls;
++    private TextView status;
++
++    @Override public void onCreate(Bundle state) {
++        super.onCreate(state);
++        MobileUi.applyTheme(new MobilePrefs(this));
++        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
++        getWindow().getDecorView().setSystemUiVisibility(5894);
++        RelativeLayout root=new RelativeLayout(this);root.setBackgroundColor(MobileUi.BACK);
++        controls=new TouchControls(this);controls.setSink((b,x,y)->{if(client!=null)client.input(b,x,y);});
++        controls.configure(new MobilePrefs(this));root.addView(controls,new RelativeLayout.LayoutParams(-1,-1));
++
++        LinearLayout top=new LinearLayout(this);top.setOrientation(LinearLayout.VERTICAL);top.setPadding(16,8,16,8);
++        top.setBackgroundColor(0xbb10151c);
++        status=MobileUi.text(top,"Mando local · sin conexión",14);
++        LinearLayout buttons=new LinearLayout(this);top.addView(buttons);
++        Button wifi=MobileUi.button(buttons,"Wi‑Fi Direct",()->connect(LocalPadLink.Mode.WIFI_DIRECT));
++        Button bt=MobileUi.button(buttons,"Bluetooth",()->connect(LocalPadLink.Mode.BLUETOOTH));
++        Button stop=MobileUi.button(buttons,"Desconectar",this::disconnect);
++        wifi.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));bt.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));stop.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
++        RelativeLayout.LayoutParams p=new RelativeLayout.LayoutParams(-1,-2);p.addRule(RelativeLayout.ALIGN_PARENT_TOP);root.addView(top,p);
++        setContentView(root);
++    }
++
++    private void connect(LocalPadLink.Mode mode) {
++        disconnect();
++        if(!LocalPadLink.ensurePermissions(this,mode))return;
++        client=new LocalPadLink.Client(this,mode,status::setText);
++        client.start();
++    }
++
++    private void disconnect() {
++        if(client!=null){client.close();client=null;}
++        if(status!=null)status.setText("Mando local · sin conexión");
++        if(controls!=null)controls.reset();
++    }
++
++    @Override protected void onPause() {
++        if(controls!=null)controls.reset();
++        super.onPause();
++    }
++
++    @Override protected void onDestroy() { disconnect();super.onDestroy(); }
++    @Override public void onWindowFocusChanged(boolean focus) {super.onWindowFocusChanged(focus);if(!focus&&controls!=null)controls.reset();}
++}
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LocalPadLink.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LocalPadLink.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LocalPadLink.java	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/LocalPadLink.java	2026-09-27 05:11:30.245091576 +0000
+@@ -0,0 +1,430 @@
++package org.goldenballoon.mobile;
++
++import android.Manifest;
++import android.app.*;
++import android.bluetooth.*;
++import android.content.*;
++import android.content.pm.PackageManager;
++import android.net.wifi.WpsInfo;
++import android.net.wifi.p2p.*;
++import android.os.*;
++import android.widget.Toast;
++
++import java.io.*;
++import java.net.*;
++import java.util.*;
++import java.util.concurrent.*;
++import java.util.concurrent.atomic.*;
++
++/**
++ * Golden Balloon V3.2 local multiplayer transport.
++ *
++ * The game process is authoritative: guests only send controller samples and
++ * the host feeds them into native controller ports 2..4 through nativeRemote.
++ * No Internet service, account, token, cloud relay, HTTP or TLS is involved.
++ */
++final class LocalPadLink {
++    enum Mode { WIFI_DIRECT, BLUETOOTH }
++    interface Status { void update(String text); }
++
++    private static final int MAGIC = 0x47425632; // "GBV2"
++    private static final int VERSION = 1;
++    private static final int TCP_PORT = 37232;
++    private static final UUID BT_UUID = UUID.fromString("7d5a6b28-2b32-4d84-bb4c-cff938504b32");
++    private static final String BT_NAME = "Golden Balloon V3.2";
++    private static final int FRAME_INPUT = 1;
++    private static final int FRAME_BYE = 2;
++    private static final WifiP2pManager.ActionListener QUIET_ACTION = new WifiP2pManager.ActionListener() {
++        @Override public void onSuccess() {}
++        @Override public void onFailure(int reason) {}
++    };
++
++    private LocalPadLink() {}
++
++    static boolean ensurePermissions(Activity activity, Mode mode) {
++        ArrayList<String> need = new ArrayList<>();
++        if (mode == Mode.WIFI_DIRECT) {
++            if (Build.VERSION.SDK_INT >= 33) addMissing(activity, need, "android.permission.NEARBY_WIFI_DEVICES");
++            else addMissing(activity, need, Manifest.permission.ACCESS_FINE_LOCATION);
++        } else if (Build.VERSION.SDK_INT >= 31) {
++            addMissing(activity, need, "android.permission.BLUETOOTH_SCAN");
++            addMissing(activity, need, "android.permission.BLUETOOTH_CONNECT");
++            addMissing(activity, need, "android.permission.BLUETOOTH_ADVERTISE");
++        }
++        if (need.isEmpty()) return true;
++        activity.requestPermissions(need.toArray(new String[0]), 3202);
++        Toast.makeText(activity, "Concede los permisos y vuelve a pulsar la conexión local.", Toast.LENGTH_LONG).show();
++        return false;
++    }
++
++    private static void addMissing(Activity a, List<String> out, String permission) {
++        if (a.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) out.add(permission);
++    }
++
++    private static void register(Context c, BroadcastReceiver r, IntentFilter f) {
++        if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED);
++        else c.registerReceiver(r, f);
++    }
++
++    private static void closeQuietly(Closeable c) {
++        if (c != null) try { c.close(); } catch (IOException ignored) {}
++    }
++
++    private static String peerLabel(WifiP2pDevice d) {
++        String n = d.deviceName == null ? "Android" : d.deviceName.trim();
++        return n.isEmpty() ? "Android" : n;
++    }
++
++    static final class Host implements AutoCloseable {
++        private final GameActivity activity;
++        private final Mode mode;
++        private final Status status;
++        private final ExecutorService io = Executors.newCachedThreadPool();
++        private final AtomicBoolean running = new AtomicBoolean();
++        private final boolean[] slots = new boolean[4];
++        private final CopyOnWriteArrayList<Closeable> clients = new CopyOnWriteArrayList<>();
++        private volatile ServerSocket tcpServer;
++        private volatile BluetoothServerSocket btServer;
++        private WifiP2pManager wifi;
++        private WifiP2pManager.Channel wifiChannel;
++        private BroadcastReceiver wifiReceiver;
++        private BluetoothAdapter bluetooth;
++        private volatile String detail = "Inactivo";
++
++        Host(GameActivity activity, Mode mode, Status status) {
++            this.activity = activity; this.mode = mode; this.status = status;
++        }
++
++        Mode mode() { return mode; }
++        String summary() { return detail; }
++
++        void start() {
++            if (!ensurePermissions(activity, mode) || !running.compareAndSet(false, true)) return;
++            if (mode == Mode.WIFI_DIRECT) startWifi(); else startBluetooth();
++        }
++
++        private void report(String text) {
++            detail = text;
++            activity.runOnUiThread(() -> status.update(text));
++        }
++
++        private void startWifi() {
++            wifi = (WifiP2pManager) activity.getSystemService(Context.WIFI_P2P_SERVICE);
++            if (wifi == null) { report("Wi‑Fi Direct no está disponible en este dispositivo."); close(); return; }
++            wifiChannel = wifi.initialize(activity, activity.getMainLooper(), () -> report("Canal Wi‑Fi Direct reiniciado."));
++            IntentFilter filter = new IntentFilter();
++            filter.addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION);
++            filter.addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION);
++            wifiReceiver = new BroadcastReceiver() {
++                @Override public void onReceive(Context context, Intent intent) {
++                    if (!running.get()) return;
++                    String action = intent.getAction();
++                    if (WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION.equals(action)) {
++                        int s = intent.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE, -1);
++                        if (s != WifiP2pManager.WIFI_P2P_STATE_ENABLED) report("Activa Wi‑Fi para usar Wi‑Fi Direct.");
++                    } else if (WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION.equals(action)) {
++                        try {
++                            wifi.requestConnectionInfo(wifiChannel, info -> {
++                                if (running.get() && info.groupFormed) report("Sala Wi‑Fi Direct activa · esperando jugadores 2–4.");
++                            });
++                        } catch (SecurityException ex) { report("Permiso Wi‑Fi Direct denegado."); }
++                    }
++                }
++            };
++            register(activity, wifiReceiver, filter);
++            io.execute(this::acceptTcp);
++            try {
++                wifi.removeGroup(wifiChannel, new WifiP2pManager.ActionListener() {
++                    @Override public void onSuccess() { createWifiGroup(); }
++                    @Override public void onFailure(int reason) { createWifiGroup(); }
++                });
++            } catch (SecurityException ex) { report("Permiso Wi‑Fi Direct denegado."); close(); }
++        }
++
++        private void createWifiGroup() {
++            if (!running.get()) return;
++            try {
++                wifi.createGroup(wifiChannel, new WifiP2pManager.ActionListener() {
++                    @Override public void onSuccess() { report("Sala Wi‑Fi Direct creada · esperando jugadores 2–4."); }
++                    @Override public void onFailure(int reason) { report("No se pudo crear la sala Wi‑Fi Direct (código " + reason + ")."); }
++                });
++            } catch (SecurityException ex) { report("Permiso Wi‑Fi Direct denegado."); }
++        }
++
++        private void acceptTcp() {
++            try {
++                ServerSocket server = new ServerSocket(); tcpServer = server;
++                server.setReuseAddress(true);
++                server.bind(new InetSocketAddress(TCP_PORT));
++                while (running.get()) {
++                    Socket socket = server.accept();
++                    socket.setTcpNoDelay(true); socket.setKeepAlive(true); socket.setSoTimeout(3500);
++                    clients.add(socket); io.execute(() -> serve(socket));
++                }
++            } catch (IOException ex) {
++                if (running.get()) report("La sala Wi‑Fi Direct se cerró: " + ex.getMessage());
++            }
++        }
++
++        private void startBluetooth() {
++            BluetoothManager manager = (BluetoothManager) activity.getSystemService(Context.BLUETOOTH_SERVICE);
++            bluetooth = manager == null ? null : manager.getAdapter();
++            if (bluetooth == null) { report("Bluetooth no está disponible en este dispositivo."); close(); return; }
++            try {
++                if (!bluetooth.isEnabled()) {
++                    activity.startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));
++                    report("Activa Bluetooth y vuelve a crear la sala."); close(); return;
++                }
++                Intent discoverable = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
++                discoverable.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
++                activity.startActivity(discoverable);
++                io.execute(this::acceptBluetooth);
++                report("Sala Bluetooth abierta · los invitados deben emparejarse y conectarse.");
++            } catch (SecurityException ex) { report("Permiso Bluetooth denegado."); close(); }
++        }
++
++        private void acceptBluetooth() {
++            try {
++                BluetoothServerSocket server = bluetooth.listenUsingRfcommWithServiceRecord(BT_NAME, BT_UUID); btServer = server;
++                while (running.get()) {
++                    BluetoothSocket socket = server.accept();
++                    clients.add(socket); io.execute(() -> serve(socket));
++                }
++            } catch (IOException | SecurityException ex) {
++                if (running.get()) report("La sala Bluetooth se cerró: " + ex.getMessage());
++            }
++        }
++
++        private int claimSlot() {
++            synchronized (slots) {
++                for (int i=1;i<=3;i++) if (!slots[i]) { slots[i]=true; return i; }
++            }
++            return -1;
++        }
++
++        private void releaseSlot(int slot) {
++            if (slot < 1 || slot > 3) return;
++            synchronized (slots) { slots[slot]=false; }
++            GameActivity.nativeRemote(slot,0,0,0,false);
++            report("Jugador " + (slot+1) + " desconectado · sala local sigue activa.");
++        }
++
++        private void serve(Closeable connection) {
++            int slot = -1;
++            try {
++                InputStream rawIn; OutputStream rawOut;
++                if (connection instanceof Socket) {
++                    rawIn=((Socket)connection).getInputStream(); rawOut=((Socket)connection).getOutputStream();
++                } else {
++                    rawIn=((BluetoothSocket)connection).getInputStream(); rawOut=((BluetoothSocket)connection).getOutputStream();
++                }
++                DataInputStream in = new DataInputStream(new BufferedInputStream(rawIn));
++                DataOutputStream out = new DataOutputStream(new BufferedOutputStream(rawOut));
++                if (in.readInt()!=MAGIC || in.readUnsignedByte()!=VERSION) throw new IOException("Protocolo incompatible");
++                String model = in.readUTF();
++                if (model.length()>96) throw new IOException("Identidad inválida");
++                slot = claimSlot();
++                out.writeInt(MAGIC); out.writeByte(VERSION); out.writeByte(slot); out.writeByte(4); out.flush();
++                if (slot<0) throw new IOException("La sala ya tiene cuatro jugadores");
++                report("Jugador " + (slot+1) + " conectado · " + (model.isEmpty()?"Android":model));
++                long lastSeq = -1;
++                while (running.get()) {
++                    int type = in.readUnsignedByte();
++                    if (type == FRAME_BYE) break;
++                    if (type != FRAME_INPUT) throw new IOException("Paquete local inválido");
++                    long seq = Integer.toUnsignedLong(in.readInt());
++                    int buttons = in.readUnsignedShort();
++                    int x = in.readByte(), y = in.readByte();
++                    boolean present = in.readBoolean();
++                    if (Math.abs(x)>80 || Math.abs(y)>80) throw new IOException("Entrada fuera de rango");
++                    if (lastSeq>=0 && seq<=lastSeq) continue;
++                    lastSeq=seq;
++                    GameActivity.nativeRemote(slot,buttons,x,y,present);
++                }
++            } catch (SocketTimeoutException ex) {
++                if (running.get() && slot>0) report("Jugador " + (slot+1) + " perdió la conexión.");
++            } catch (IOException | RuntimeException ex) {
++                if (running.get() && slot>0) report("Jugador " + (slot+1) + ": " + ex.getMessage());
++            } finally {
++                clients.remove(connection); closeQuietly(connection); if (slot>0) releaseSlot(slot);
++            }
++        }
++
++        @Override public void close() {
++            if (!running.getAndSet(false)) return;
++            for (Closeable c : clients) closeQuietly(c); clients.clear();
++            closeQuietly(tcpServer); tcpServer=null;
++            closeQuietly(btServer); btServer=null;
++            for(int p=1;p<=3;p++) GameActivity.nativeRemote(p,0,0,0,false);
++            if (wifiReceiver != null) try { activity.unregisterReceiver(wifiReceiver); } catch (RuntimeException ignored) {}
++            wifiReceiver=null;
++            if (wifi != null && wifiChannel != null) try { wifi.removeGroup(wifiChannel, QUIET_ACTION); } catch (RuntimeException ignored) {}
++            io.shutdownNow(); detail="Inactivo";
++        }
++    }
++
++    static final class Client implements AutoCloseable {
++        private final Activity activity;
++        private final Mode mode;
++        private final Status status;
++        private final ExecutorService io = Executors.newCachedThreadPool();
++        private final AtomicBoolean running = new AtomicBoolean();
++        private final AtomicLong input = new AtomicLong();
++        private volatile Closeable connection;
++        private volatile DataOutputStream out;
++        private WifiP2pManager wifi;
++        private WifiP2pManager.Channel wifiChannel;
++        private BroadcastReceiver wifiReceiver;
++        private final ArrayList<WifiP2pDevice> peers = new ArrayList<>();
++        private BluetoothAdapter bluetooth;
++        private final AtomicBoolean connecting = new AtomicBoolean();
++        private final AtomicBoolean peerDialogShown = new AtomicBoolean();
++
++        Client(Activity activity, Mode mode, Status status) {
++            this.activity=activity;this.mode=mode;this.status=status;
++        }
++
++        void input(int buttons,int x,int y) {
++            if(x<-80)x=-80;if(x>80)x=80;if(y<-80)y=-80;if(y>80)y=80;
++            input.set((buttons&65535L)|((x&255L)<<16)|((y&255L)<<24));
++        }
++
++        void start() {
++            if (!ensurePermissions(activity, mode) || !running.compareAndSet(false,true)) return;
++            if(mode==Mode.WIFI_DIRECT) startWifi(); else startBluetooth();
++        }
++
++        private void report(String text) { activity.runOnUiThread(() -> status.update(text)); }
++
++        private void startWifi() {
++            wifi=(WifiP2pManager)activity.getSystemService(Context.WIFI_P2P_SERVICE);
++            if(wifi==null){report("Wi‑Fi Direct no está disponible.");close();return;}
++            wifiChannel=wifi.initialize(activity,activity.getMainLooper(),()->report("Canal Wi‑Fi Direct reiniciado."));
++            IntentFilter filter=new IntentFilter();
++            filter.addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION);
++            filter.addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION);
++            filter.addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION);
++            wifiReceiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent intent){
++                if(!running.get())return;String action=intent.getAction();
++                if(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION.equals(action)) requestPeers();
++                else if(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION.equals(action)) {
++                    try { wifi.requestConnectionInfo(wifiChannel,info->{if(running.get()&&info.groupFormed&&info.groupOwnerAddress!=null&&!info.isGroupOwner)connectTcp(info.groupOwnerAddress);}); }
++                    catch(SecurityException ex){report("Permiso Wi‑Fi Direct denegado.");}
++                }
++            }};
++            register(activity,wifiReceiver,filter);
++            try {
++                report("Buscando salas Wi‑Fi Direct cercanas…");
++                wifi.discoverPeers(wifiChannel,new WifiP2pManager.ActionListener(){
++                    public void onSuccess() { activity.getWindow().getDecorView().postDelayed(()->{if(running.get()&&peers.isEmpty())report("No se encontraron salas. Comprueba que el host tenga la sala Wi‑Fi Direct abierta.");},7000); }
++                    public void onFailure(int reason) { report("No se pudo buscar salas Wi‑Fi Direct (código "+reason+")."); }
++                });
++            } catch(SecurityException ex){report("Permiso Wi‑Fi Direct denegado.");close();}
++        }
++
++        private void requestPeers() {
++            try { wifi.requestPeers(wifiChannel,list->{
++                if(!running.get())return;peers.clear();peers.addAll(list.getDeviceList());
++                if(peers.isEmpty() || !peerDialogShown.compareAndSet(false,true))return;
++                String[] names=new String[peers.size()];for(int i=0;i<names.length;i++)names[i]=peerLabel(peers.get(i));
++                activity.runOnUiThread(()->new AlertDialog.Builder(activity)
++                    .setTitle("Sala Wi‑Fi Direct")
++                    .setItems(names,(d,which)->{peerDialogShown.set(false);connectPeer(peers.get(which));})
++                    .setNegativeButton("Cancelar",(d,w)->peerDialogShown.set(false))
++                    .setOnCancelListener(d->peerDialogShown.set(false)).show());
++            }); } catch(SecurityException ex){report("Permiso Wi‑Fi Direct denegado.");}
++        }
++
++        private void connectPeer(WifiP2pDevice peer) {
++            WifiP2pConfig cfg=new WifiP2pConfig();cfg.deviceAddress=peer.deviceAddress;cfg.wps.setup=WpsInfo.PBC;
++            try { wifi.connect(wifiChannel,cfg,new WifiP2pManager.ActionListener(){
++                public void onSuccess(){report("Enlazando con "+peerLabel(peer)+"…");}
++                public void onFailure(int reason){report("No se pudo enlazar por Wi‑Fi Direct (código "+reason+").");}
++            }); } catch(SecurityException ex){report("Permiso Wi‑Fi Direct denegado.");}
++        }
++
++        private void connectTcp(InetAddress address) {
++            if(!connecting.compareAndSet(false,true))return;
++            io.execute(()->{
++                Socket socket=null;
++                try {
++                    socket=new Socket();socket.setTcpNoDelay(true);socket.setKeepAlive(true);
++                    socket.connect(new InetSocketAddress(address,TCP_PORT),5000);
++                    attach(socket,socket.getInputStream(),socket.getOutputStream());
++                } catch(IOException ex){
++                    closeQuietly(socket);connection=null;out=null;connecting.set(false);
++                    if(running.get())report("No se pudo abrir la sesión local: "+ex.getMessage());
++                }
++            });
++        }
++
++        private void startBluetooth() {
++            BluetoothManager manager=(BluetoothManager)activity.getSystemService(Context.BLUETOOTH_SERVICE);
++            bluetooth=manager==null?null:manager.getAdapter();
++            if(bluetooth==null){report("Bluetooth no está disponible.");close();return;}
++            try {
++                if(!bluetooth.isEnabled()){activity.startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));report("Activa Bluetooth y vuelve a pulsar Conectar.");close();return;}
++                Set<BluetoothDevice> bonded=bluetooth.getBondedDevices();
++                if(bonded.isEmpty()){report("Primero empareja ambos teléfonos desde los ajustes Bluetooth de Android.");close();return;}
++                ArrayList<BluetoothDevice> devices=new ArrayList<>(bonded);Collections.sort(devices,(a,b)->safeName(a).compareToIgnoreCase(safeName(b)));
++                String[] names=new String[devices.size()];for(int i=0;i<names.length;i++)names[i]=safeName(devices.get(i));
++                activity.runOnUiThread(()->new AlertDialog.Builder(activity).setTitle("Teléfono host emparejado").setItems(names,(d,which)->connectBluetooth(devices.get(which))).setNegativeButton("Cancelar",(d,w)->close()).setOnCancelListener(d->close()).show());
++            } catch(SecurityException ex){report("Permiso Bluetooth denegado.");close();}
++        }
++
++        private static String safeName(BluetoothDevice d) {
++            try {String n=d.getName();return n==null||n.trim().isEmpty()?d.getAddress():n;} catch(SecurityException ex){return "Dispositivo Bluetooth";}
++        }
++
++        private void connectBluetooth(BluetoothDevice device) {
++            if(!connecting.compareAndSet(false,true))return;
++            report("Conectando por Bluetooth con "+safeName(device)+"…");
++            io.execute(()->{
++                BluetoothSocket socket=null;
++                try {
++                    try{bluetooth.cancelDiscovery();}catch(SecurityException ignored){}
++                    socket=device.createRfcommSocketToServiceRecord(BT_UUID);socket.connect();
++                    attach(socket,socket.getInputStream(),socket.getOutputStream());
++                } catch(IOException|SecurityException ex){
++                    closeQuietly(socket);connection=null;out=null;connecting.set(false);
++                    if(running.get())report("No se pudo conectar por Bluetooth: "+ex.getMessage());
++                }
++            });
++        }
++
++        private void attach(Closeable c, InputStream rawIn, OutputStream rawOut) throws IOException {
++            connection=c;
++            DataInputStream in=new DataInputStream(new BufferedInputStream(rawIn));
++            DataOutputStream stream=new DataOutputStream(new BufferedOutputStream(rawOut));out=stream;
++            stream.writeInt(MAGIC);stream.writeByte(VERSION);stream.writeUTF(Build.MODEL==null?"Android":Build.MODEL);stream.flush();
++            if(in.readInt()!=MAGIC||in.readUnsignedByte()!=VERSION)throw new IOException("Respuesta incompatible");
++            int slot=in.readByte(),max=in.readUnsignedByte();
++            if(slot<1){throw new IOException("Sala llena");}
++            report("Conectado como jugador "+(slot+1)+" de "+max+" · "+(mode==Mode.WIFI_DIRECT?"Wi‑Fi Direct":"Bluetooth"));
++            io.execute(this::sendLoop);
++        }
++
++        private void sendLoop() {
++            int seq=0;
++            try {
++                while(running.get()&&out!=null) {
++                    long state=input.get();DataOutputStream stream=out;
++                    synchronized(stream){stream.writeByte(FRAME_INPUT);stream.writeInt(seq++);stream.writeShort((int)(state&65535));stream.writeByte((byte)(state>>16));stream.writeByte((byte)(state>>24));stream.writeBoolean(true);stream.flush();}
++                    Thread.sleep(20);
++                }
++            } catch(Exception ex) { if(running.get()) report("Se perdió la conexión local."); }
++            finally { close(); }
++        }
++
++        @Override public void close() {
++            if(!running.getAndSet(false))return;
++            DataOutputStream stream=out;out=null;
++            if(stream!=null)try{synchronized(stream){stream.writeByte(FRAME_BYE);stream.flush();}}catch(IOException ignored){}
++            closeQuietly(connection);connection=null;
++            if(wifiReceiver!=null)try{activity.unregisterReceiver(wifiReceiver);}catch(RuntimeException ignored){}
++            wifiReceiver=null;
++            if(wifi!=null&&wifiChannel!=null)try{wifi.cancelConnect(wifiChannel,QUIET_ACTION);}catch(RuntimeException ignored){}
++            io.shutdownNow();connecting.set(false);peerDialogShown.set(false);
++        }
++    }
++}
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/ReleasePolicy.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/ReleasePolicy.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/ReleasePolicy.java	2026-09-25 17:21:48.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/ReleasePolicy.java	2026-09-27 05:13:00.544955021 +0000
+@@ -3,7 +3,7 @@
+ import java.util.regex.*;
+ final class ReleasePolicy {
+  static final String REPO="cristhiantey/goldenballoon-android-arm64";
+- static final String CURRENT="0.3.1";
++ static final String CURRENT="0.3.2";
+  static long[] version(String tag){Matcher m=Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)(?:[-+].*)?$").matcher(tag);if(!m.matches())return null;try{return new long[]{Long.parseLong(m.group(1)),Long.parseLong(m.group(2)),Long.parseLong(m.group(3))};}catch(NumberFormatException e){return null;}}
+  static int compare(String a,String b){long[] x=version(a),y=version(b);if(x==null||y==null)return -1;for(int i=0;i<3;i++){int c=Long.compare(x[i],y[i]);if(c!=0)return c;}return 0;}
+  static boolean assetUrl(String s){try{URI u=new URI(s);return "https".equals(u.getScheme())&&"github.com".equals(u.getHost())&&u.getRawUserInfo()==null&&(u.getPort()==-1||u.getPort()==443)&&u.getPath().startsWith("/"+REPO+"/releases/download/");}catch(Exception e){return false;}}
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemoteControllerActivity.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemoteControllerActivity.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemoteControllerActivity.java	2026-09-19 03:42:42.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemoteControllerActivity.java	1970-01-01 00:00:00.000000000 +0000
+@@ -1,33 +0,0 @@
+-package org.goldenballoon.mobile;
+-import android.app.Activity;
+-import android.os.Bundle;
+-import android.view.*;
+-import android.widget.*;
+-/** No ROM required in controller mode; this Activity never starts the native engine. */
+-public final class RemoteControllerActivity extends Activity {
+-    private RemotePadClient client;
+-    private TouchControls controls;
+-    private TextView status;
+-    @Override public void onCreate(Bundle state) {
+-        super.onCreate(state); MobileUi.applyTheme(new MobilePrefs(this)); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+-        getWindow().getDecorView().setSystemUiVisibility(5894);
+-        RelativeLayout root=new RelativeLayout(this);root.setBackgroundColor(MobileUi.BACK);
+-        controls=new TouchControls(this);controls.setSink((b,x,y) -> {if(client!=null)client.input(b,x,y);});
+-        controls.configure(new MobilePrefs(this));root.addView(controls,new RelativeLayout.LayoutParams(-1,-1));
+-        status=new TextView(this);status.setTextColor(MobileUi.TEXT);status.setText("Mando por internet · sin conexión");status.setPadding(20,10,10,10);
+-        root.addView(status);
+-        Button connect=new Button(this);connect.setText("⚙ Conectar");
+-        RelativeLayout.LayoutParams p=new RelativeLayout.LayoutParams(-2,-2);p.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
+-        root.addView(connect,p);setContentView(root);
+-        connect.setOnClickListener(v -> RemotePadClient.configure(this,false,c -> {
+-            if(client!=null)client.close();client=c;client.setStatus(status::setText);client.start();
+-        }));
+-    }
+-    @Override protected void onPause() {
+-        if(controls!=null)controls.reset();if(client!=null){client.close();client=null;}
+-        if(status!=null)status.setText("Desconectado. Pulsa Conectar para volver.");super.onPause();
+-    }
+-    @Override public void onWindowFocusChanged(boolean focus) {
+-        super.onWindowFocusChanged(focus);if(!focus&&controls!=null)controls.reset();
+-    }
+-}
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemotePadClient.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemotePadClient.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemotePadClient.java	2026-09-13 00:25:18.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/RemotePadClient.java	1970-01-01 00:00:00.000000000 +0000
+@@ -1,126 +0,0 @@
+-package org.goldenballoon.mobile;
+-import android.app.*;
+-import android.os.*;
+-import android.text.InputType;
+-import android.widget.*;
+-import org.json.JSONObject;
+-import javax.net.ssl.*;
+-import java.net.*;
+-import java.io.*;
+-import java.nio.charset.StandardCharsets;
+-import java.security.SecureRandom;
+-import java.util.Base64;
+-import java.util.concurrent.atomic.AtomicLong;
+-
+-/** Experimental protocol v1: TLS + bounded newline JSON, latest state not a growing input queue. */
+-final class RemotePadClient implements AutoCloseable {
+-    interface Ready { void accept(RemotePadClient client); }
+-    interface Status { void update(String message); }
+-    private final Activity activity;
+-    private final String hostname, room, token;
+-    private final int port;
+-    private final boolean host;
+-    private final AtomicLong input=new AtomicLong();
+-    private volatile boolean running;
+-    private volatile SSLSocket socket;
+-    private Status status;
+-    RemotePadClient(Activity activity,String hostname,int port,String room,String token,boolean host) {
+-        this.activity=activity;this.hostname=hostname;this.port=port;this.room=room;this.token=token;this.host=host;
+-        status=message -> Toast.makeText(activity,message,Toast.LENGTH_LONG).show();
+-    }
+-    void setStatus(Status value) { status=value; }
+-    private void report(String text) { activity.runOnUiThread(() -> status.update(text)); }
+-    void input(int buttons,int x,int y) { input.set((buttons&65535L)|((x&255L)<<16)|((y&255L)<<24)); }
+-    synchronized void start() {
+-        if(running) return;running=true;
+-        new Thread(this::connect,"GoldenBalloon-remote-read").start();
+-    }
+-    private JSONObject read(InputStream in) throws Exception {
+-        ByteArrayOutputStream line=new ByteArrayOutputStream();
+-        for(int n=0;n<1024;n++) {
+-            int b=in.read();if(b<0) throw new EOFException("Conexión cerrada");
+-            if(b==10) return new JSONObject(new String(line.toByteArray(),StandardCharsets.UTF_8));
+-            line.write(b);
+-        }
+-        throw new IOException("Paquete demasiado grande");
+-    }
+-    private void write(OutputStream out,JSONObject message) throws Exception {
+-        out.write((message.toString()+"\n").getBytes(StandardCharsets.UTF_8));out.flush();
+-    }
+-    private void connect() {
+-        try {
+-            SSLSocket s=(SSLSocket)SSLSocketFactory.getDefault().createSocket();
+-            socket=s;
+-            if(!running) {s.close();return;}
+-            s.connect(new InetSocketAddress(hostname,port),5000);s.setSoTimeout(6000);s.setTcpNoDelay(true);
+-            SSLParameters p=s.getSSLParameters();p.setEndpointIdentificationAlgorithm("HTTPS");s.setSSLParameters(p);
+-            s.startHandshake();
+-            OutputStream out=s.getOutputStream();InputStream in=s.getInputStream();
+-            write(out,new JSONObject().put("v",1).put("type","hello").put("role",host?"host":"pad").put("room",room).put("token",token));
+-            JSONObject ack=read(in);
+-            if(!"ready".equals(ack.optString("type"))) throw new IOException(ack.optString("message","Sala rechazada"));
+-            report(host?"Sala conectada. Esperando mandos remotos.":"Conectado como jugador "+(ack.getInt("slot")+1));
+-            Thread sender=new Thread(() -> {
+-                long seq=0;
+-                try {
+-                    while(running) {
+-                        if(host) write(out,new JSONObject().put("type","ping"));
+-                        else {
+-                            long state=input.get();
+-                            write(out,new JSONObject().put("type","input").put("seq",seq++)
+-                                .put("buttons",(int)(state&65535)).put("x",(byte)(state>>16)).put("y",(byte)(state>>24)));
+-                        }
+-                        Thread.sleep(host?250:40);
+-                    }
+-                } catch(Exception ex) { if(running) { report("Se perdió la conexión con el servidor."); close(); } }
+-            },"GoldenBalloon-remote-write");
+-            sender.start();
+-            while(running) {
+-                JSONObject m=read(in);String type=m.optString("type");
+-                if(type.equals("error")) throw new IOException(m.optString("message","Servidor desconectado"));
+-                if(host && type.equals("state")) {
+-                    int slot=m.getInt("slot"),b=m.getInt("buttons"),x=m.getInt("x"),y=m.getInt("y");
+-                    if(slot<1||slot>3||b<0||b>65535||Math.abs(x)>80||Math.abs(y)>80) throw new IOException("Entrada remota inválida");
+-                    synchronized(this) {
+-                        if(running) GameActivity.nativeRemote(slot,b,x,y,m.getBoolean("present"));
+-                    }
+-                }
+-            }
+-        } catch(Exception ex) {
+-            if(running) report("Sin conexión: "+ex.getMessage());
+-        } finally { close(); }
+-    }
+-    @Override public synchronized void close() {
+-        if(!running) return;
+-        running=false;input.set(0);
+-        SSLSocket s=socket;socket=null;if(s!=null) try{s.close();}catch(IOException ignored){}
+-        if(host) for(int p=1;p<=3;p++) GameActivity.nativeRemote(p,0,0,0,false);
+-    }
+-    static void configure(Activity activity,boolean host,Ready ready) {
+-        LinearLayout box=MobileUi.column(activity);box.setBackgroundColor(MobileUi.BACK);
+-        MobileUi.text(box,host?"Abrir sala privada":"Conectar como mando",20);
+-        MobileUi.text(box,"Necesitas tu servidor TLS y un certificado válido. No hay un servidor público predeterminado. Comparte la clave solo con tus jugadores.",14);
+-        EditText server=field(box,"Servidor (dominio, sin https://)");
+-        EditText port=field(box,"Puerto TLS");port.setText("8443");port.setInputType(InputType.TYPE_CLASS_NUMBER);
+-        EditText room=field(box,"Sala (letras, números, guion)");room.setText("mi-sala");
+-        EditText token=field(box,"Clave de sala (24 caracteres o más)");
+-        token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+-        token.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+-        if(host) {byte[] random=new byte[24];new SecureRandom().nextBytes(random);token.setText(Base64.getUrlEncoder().withoutPadding().encodeToString(random));}
+-        ScrollView scroll=new ScrollView(activity);scroll.addView(box);
+-        AlertDialog d=new AlertDialog.Builder(activity).setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Conectar",null).create();
+-        d.setOnShowListener(v -> d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w -> {
+-            try {
+-                String h=server.getText().toString().trim(),r=room.getText().toString().trim(),t=token.getText().toString();
+-                int p=Integer.parseInt(port.getText().toString());
+-                if(h.isEmpty()||h.contains("/")||h.contains(":")||p<1||p>65535||!r.matches("[A-Za-z0-9_-]{1,48}")||t.length()<24||t.length()>128)
+-                    throw new IllegalArgumentException("Revisa dominio, puerto, sala y clave.");
+-                ready.accept(new RemotePadClient(activity,h,p,r,t,host));d.dismiss();
+-            } catch(Exception ex) {Toast.makeText(activity,ex.getMessage(),Toast.LENGTH_LONG).show();}
+-        }));d.show();
+-    }
+-    private static EditText field(LinearLayout box,String hint) {
+-        EditText edit=new EditText(box.getContext());edit.setHint(hint);edit.setTextColor(MobileUi.TEXT);
+-        edit.setHintTextColor(0xffb2c2d4);edit.setSingleLine(true);box.addView(edit);return edit;
+-    }
+-}
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/UpdateManager.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/UpdateManager.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/UpdateManager.java	2026-09-25 13:47:02.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/android/app/src/main/java/org/goldenballoon/mobile/UpdateManager.java	2026-09-27 05:13:00.545575246 +0000
+@@ -25,7 +25,7 @@
+  static HttpURLConnection connect(String url)throws IOException{
+   for(int i=0;i<6;i++){
+    if(!ReleasePolicy.transportUrl(url))throw new IOException("La descarga redirige fuera de GitHub.");
+-   HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();h.setInstanceFollowRedirects(false);h.setConnectTimeout(15000);h.setReadTimeout(20000);h.setRequestProperty("User-Agent","GoldenBalloon-Android/0.3.1");h.setRequestProperty("Accept",url.contains("api.github.com")?"application/vnd.github+json":"application/octet-stream");
++   HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();h.setInstanceFollowRedirects(false);h.setConnectTimeout(15000);h.setReadTimeout(20000);h.setRequestProperty("User-Agent","GoldenBalloon-Android/0.3.2");h.setRequestProperty("Accept",url.contains("api.github.com")?"application/vnd.github+json":"application/octet-stream");
+    int status=h.getResponseCode();if(status>=300&&status<400){String next=h.getHeaderField("Location");h.disconnect();if(next==null)throw new IOException("Redirección sin destino");url=new URL(new URL(url),next).toString();continue;}
+    if(status!=200){h.disconnect();throw new IOException(status==403||status==429?"Límite temporal de GitHub. Inténtalo más tarde.":"GitHub respondió HTTP "+status);}return h;
+   }throw new IOException("Demasiadas redirecciones");
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/tests/android/ReleasePolicyTest.java /mnt/data/gbv32/GoldenBalloon-Android-ARM64/tests/android/ReleasePolicyTest.java
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/tests/android/ReleasePolicyTest.java	2026-09-25 13:53:10.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/tests/android/ReleasePolicyTest.java	2026-09-27 05:13:00.545712891 +0000
+@@ -2,9 +2,9 @@
+ public class ReleasePolicyTest {
+  static void check(boolean b){if(!b)throw new AssertionError();}
+  public static void main(String[] args){
+-  check(ReleasePolicy.compare("v0.3.2-android-experimental","0.3.1")>0);
+-  check(ReleasePolicy.compare("v0.3.0-android-experimental","0.3.1")<0);
+-  check(ReleasePolicy.compare("v0.3.1","0.3.1")==0);
++  check(ReleasePolicy.compare("v0.3.3-android-experimental","0.3.2")>0);
++  check(ReleasePolicy.compare("v0.3.1-android-experimental","0.3.2")<0);
++  check(ReleasePolicy.compare("v0.3.2","0.3.2")==0);
+   check(ReleasePolicy.compare("v0.10.0","0.9.99")>0);
+   check(ReleasePolicy.compare("junk","0.3.1")<0);
+   check(ReleasePolicy.version("v999999999999999999999999.1.2")==null);
+Binary files /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/tools/android/__pycache__/package_sdk.cpython-313.pyc and /mnt/data/gbv32/GoldenBalloon-Android-ARM64/tools/android/__pycache__/package_sdk.cpython-313.pyc differ
+Binary files /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/tools/android/__pycache__/sdl_controller_patch.cpython-313.pyc and /mnt/data/gbv32/GoldenBalloon-Android-ARM64/tools/android/__pycache__/sdl_controller_patch.cpython-313.pyc differ
+Binary files /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/tools/android/__pycache__/test_v32_local_multiplayer.cpython-313.pyc and /mnt/data/gbv32/GoldenBalloon-Android-ARM64/tools/android/__pycache__/test_v32_local_multiplayer.cpython-313.pyc differ
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/tools/android/package_sdk.py /mnt/data/gbv32/GoldenBalloon-Android-ARM64/tools/android/package_sdk.py
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/tools/android/package_sdk.py	2026-09-25 17:21:38.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/tools/android/package_sdk.py	2026-09-27 05:03:30.525891193 +0000
+@@ -52,9 +52,9 @@
+     ns='http://schemas.android.com/apk/res/android';ET.register_namespace('android',ns)
+     manifest=ET.parse(app/'AndroidManifest.xml');root=manifest.getroot()
+     root.set('package','org.goldenballoon.mobile')
+-    root.set('{'+ns+'}versionCode','8');root.set('{'+ns+'}versionName','V3.1.1 Gold UI · Experimental')
++    root.set('{'+ns+'}versionCode','9');root.set('{'+ns+'}versionName','V3.2 Local Multiplayer · Experimental')
+     application=root.find('application')
+-    application.set('{'+ns+'}label','Golden Balloon V3.1')
++    application.set('{'+ns+'}label','Golden Balloon V3.2')
+     application.set('{'+ns+'}debuggable','false' if release else 'true')
+     application.set('{'+ns+'}extractNativeLibs','false')
+     application.find('provider').set('{'+ns+'}authorities','org.goldenballoon.mobile.files')
+diff -ruN '--exclude=.build-tools' '--exclude=out' /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/tools/android/test_v32_local_multiplayer.py /mnt/data/gbv32/GoldenBalloon-Android-ARM64/tools/android/test_v32_local_multiplayer.py
+--- /mnt/data/gbv32/original/GoldenBalloon-Android-ARM64/tools/android/test_v32_local_multiplayer.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/gbv32/GoldenBalloon-Android-ARM64/tools/android/test_v32_local_multiplayer.py	2026-09-27 05:13:00.545940139 +0000
+@@ -0,0 +1,38 @@
++#!/usr/bin/env python3
++from pathlib import Path
++import re, sys
++ROOT=Path(__file__).resolve().parents[2]
++def read(rel): return (ROOT/rel).read_text(encoding='utf-8')
++def require(cond,msg):
++    if not cond:
++        print('FAIL:',msg); raise SystemExit(1)
++manifest=read('android/app/src/main/AndroidManifest.xml')
++link=read('android/app/src/main/java/org/goldenballoon/mobile/LocalPadLink.java')
++controller=read('android/app/src/main/java/org/goldenballoon/mobile/LocalControllerActivity.java')
++game=read('android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java')
++settings=read('android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java')
++launcher=read('android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java')
++pack=read('tools/android/package_sdk.py')
++release=read('android/app/src/main/java/org/goldenballoon/mobile/ReleasePolicy.java')
++update=read('android/app/src/main/java/org/goldenballoon/mobile/UpdateManager.java')
++require('LocalControllerActivity' in manifest,'LocalControllerActivity no está en el manifest')
++for p in ['NEARBY_WIFI_DEVICES','ACCESS_FINE_LOCATION','BLUETOOTH_SCAN','BLUETOOTH_CONNECT','BLUETOOTH_ADVERTISE']:
++    require(p in manifest,f'falta permiso {p}')
++require('android.hardware.wifi.direct' in manifest,'falta feature Wi-Fi Direct')
++require('android.hardware.bluetooth' in manifest,'falta feature Bluetooth')
++require('Mode { WIFI_DIRECT, BLUETOOTH }' in link,'faltan ambos transportes')
++require('ServerSocket' in link and 'WifiP2pManager' in link,'falta host Wi-Fi Direct/TCP')
++require('listenUsingRfcommWithServiceRecord' in link and 'createRfcommSocketToServiceRecord' in link,'falta RFCOMM Bluetooth')
++require('for (int i=1;i<=3;i++)' in link,'host no asigna puertos 2-4')
++require('GameActivity.nativeRemote(slot,buttons,x,y,present)' in link,'entrada invitada no llega al backend nativo')
++require('new LocalPadLink.Host' in game,'GameActivity no crea host local')
++require('Multijugador local · V3.2' in settings,'falta sección V3.2')
++require('Mando local · Wi‑Fi Direct / Bluetooth' in launcher,'launcher no abre el mando local')
++require('V3.2 Local Multiplayer · Experimental' in pack and "versionCode','9'" in pack,'versión de paquete incorrecta')
++require('CURRENT="0.3.2"' in release and 'GoldenBalloon-Android/0.3.2' in update,'Update no usa la base 0.3.2')
++require(not (ROOT/'android/app/src/main/java/org/goldenballoon/mobile/RemotePadClient.java').exists(),'RemotePadClient antiguo sigue presente')
++require(not (ROOT/'android/app/src/main/java/org/goldenballoon/mobile/RemoteControllerActivity.java').exists(),'RemoteControllerActivity antiguo sigue presente')
++active='\n'.join([manifest,link,controller,game,settings,launcher])
++for old in ['servidor TLS','Mando por internet','Conexión experimental']:
++    require(old not in active,f'queda UI/flujo antiguo: {old}')
++print('PASS V3.2 local multiplayer static integration checks')

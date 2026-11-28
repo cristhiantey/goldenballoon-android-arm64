@@ -1,0 +1,31 @@
+Golden Balloon V4.7.1 — PATCH19
+Resultados de validación ejecutados en el entorno de trabajo
+
+AUTOMATIZADO
+- python3 -m pytest -q tests
+  RESULTADO: 38 passed in 0.47s
+- node --check server.js
+  RESULTADO: correcto
+- node --check test/server.test.js
+  RESULTADO: correcto
+- npm test (server/p2p-signaling)
+  RESULTADO: 20 tests passed; 0 failed; 0 skipped
+  Incluye: HTTP 405/Allow, salas privadas desactivadas, matchmaking de capacidad 2/3/4, regiones, ROM, lista de lobbies, cancelación, timeouts de cola y catálogo de relay.
+
+COMPILACIÓN ANDROID INTENTADA
+Comando: GB_BUILD_JOBS=2 GB_ANDROID_ABIS=arm64-v8a timeout 90s ./tools/android/build_v47.sh
+Resultado: FAIL ANTES DE LA COMPILACIÓN. El instalador no pudo descargar SDL2-2.32.8.tar.gz tras cuatro intentos por “Temporary failure in name resolution”.
+Estado SDK: ANDROID_HOME, ANDROID_SDK_ROOT y ANDROID_NDK_HOME no están configurados.
+Estado SDL2: pkg-config --exists sdl2 no encuentra SDL2.
+APK PATCH19: NO GENERADO.
+
+NO EJECUTADO / NO CERTIFICADO
+- Instalación y arranque en un dispositivo Android.
+- Apertura/cierre repetido de la tienda bajo presión de memoria real.
+- Selección individual de todos los personajes/mods en hardware.
+- Carrera completa y reinicio de historia en dispositivo.
+- Bluetooth entre dos teléfonos.
+- Quick match con dos dispositivos externos.
+- Prueba de tráfico de gameplay por relays públicos, pérdida de paquetes, reconexión y suspensión del proveedor.
+
+Nota: las pruebas automatizadas son contratos de código/servicio y no reemplazan pruebas físicas ni verifican el despliegue público.

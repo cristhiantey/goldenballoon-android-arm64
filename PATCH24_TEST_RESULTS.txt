@@ -1,0 +1,15 @@
+GOLDEN BALLOON V4.7.1 · PATCH24 — RESULTADOS DE PRUEBA
+
+Base: PATCH23/PATCH21 storage source. Código interno objetivo: 40724.
+
+PASS — pytest -q: 73 passed.
+PASS — tests/test_sha1.c compilado con cc -std=c11 -Wall -Wextra -Wpedantic -Werror; vectores de SHA-1 para cadena vacía, abc y quick-brown-fox.
+PASS — tests/test_rom_us10_support.c compilado con rom_id.c, rom_validation.c, sha256.c y sha1.c; confirma identificación us.v77, rechazo de la ROM sintética por huella incorrecta, y aceptación solo con override de desarrollo más una LUT estructuralmente válida.
+PASS — contratos de fuente: metadatos de manifiesto US 1.0/US 1.1, cadena XDelta, revisión constante de las salidas y mensajes de UI.
+PASS — clang -fsyntax-only en game/src/game_text.c con las definiciones/include paths de NATIVE_PORT usadas por el contrato de multijugador.
+
+NO EJECUTADO — compilación Android: ANDROID_HOME y ANDROID_SDK_ROOT no están definidos en el entorno y no se encontró gradle instalado.
+NO EJECUTADO — prueba de juego completa con una ROM limpia en dispositivo real: la entrega no incluye una ROM y no se ha realizado un ensayo de cursos, sonido, guardado ni paridad visual.
+NO AFIRMADO — APK firmado, APK debug compilado o compatibilidad online US 1.0. La compatibilidad online mantiene su lista existente de fingerprint.
+
+Nota: las pruebas sintéticas protegen límites de validación; no equivalen a probar un volcado legítimo de US 1.0 dentro del juego.

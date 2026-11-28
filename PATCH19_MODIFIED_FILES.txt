@@ -1,0 +1,50 @@
+Golden Balloon V4.7.1 — PATCH19
+Diferencias respecto a GoldenBalloon-V4.7.1-PATCH18-SOURCE.zip
+
+MODIFICADOS
+- android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java — estado de memoria no engañoso, conservación del fallback de portadas/caché.
+- android/app/src/main/java/org/goldenballoon/mobile/InternetRoomApi.java — manejo de error HTTP 405, requests acotadas e idempotencia; User-Agent PATCH19.
+- android/app/src/main/java/org/goldenballoon/mobile/TouchControls.java — acabado blanco/plateado 3D, glifos y animación adaptativa.
+- android/app/src/main/java/org/goldenballoon/mobile/ModStoreClient.java — caché limitada y límites de portadas (reforzamientos existentes del flujo tienda).
+- android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java — puente de inicio/cancelación/configuración del quick match nativo.
+- android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java — texto de versión/entrada de partida rápida.
+- android/app/src/main/java/org/goldenballoon/mobile/NativeQuickMatchService.java — NUEVO worker de matchmaking con deadline de 60 s, health-check, validación de ROM/respuesta, cancelación, timeouts e idempotencia.
+- game/src/menu.c — lobby nativo animado con 4 retratos, música existente, contador, no-match, cancelar y opciones 2–4 jugadores/región.
+- platform/android/android_bridge.c — bridge de estado/configuración entre UI nativa y Java.
+- platform/android/android_bridge.h — declaraciones del bridge.
+- platform/android/v4_online_client.c — catálogo nativo de candidatos AemuPostoffice y regiones.
+- server/p2p-signaling/server.js — POST de quick matchmaking, HTTP 405/Allow explícito, relay catalog, etiqueta de backend PATCH19.
+- server/p2p-signaling/package.json — versión del backend 4.7.3.
+- server/p2p-signaling/README.md — requisitos de despliegue, límites y compatibilidad relay/TURN.
+- server/p2p-signaling/test/server.test.js — prueba del método HTTP incorrecto y contrato de relays.
+- tools/android/build_v47.sh — versionCode de Android 40719.
+- tools/android/package_sdk.py — empaquetado con versionCode 40719 y nombre visible V4.7.1.
+- tests/test_v45_android_contracts.py
+- tests/test_v45_features.py
+- tests/test_v471_patch_40717_robustness.py
+- tests/test_v47_patch_40703.py
+- tests/test_v47_patch_40704.py
+- tests/test_v47_patch_40705.py
+- tests/test_v47_patch_40706_mods.py
+- tests/test_v47_patch_40707_rocket_lifecycle.py
+- tests/test_v47_patch_40708_rocket_visibility.py
+- tests/test_v47_patch_40709_tracks.py
+- tests/test_v47_patch_40710_content_import.py
+- tests/test_v47_patch_40711_gameplay_texture_optimization.py
+- tests/test_v47_patch_40712_mod_manager.py
+- tests/test_v47_patch_40713_store_legacy.py
+- tests/test_v47_patch_40714_p2p_direct_local.py
+- tests/test_v47_patch_40715_global_matchmaking.py
+- tests/test_v47_patch_40716.py — expectativas alineadas a PATCH19.
+
+AÑADIDOS
+- tests/test_patch19_native_matchmaking.py — contratos del lobby, timeout, relays y memoria.
+- tests/test_patch19_stabilization.py — regresiones de recursos/caché y PATCH19.
+- PATCH19_AUDIT_REPORT.md — informe de auditoría y limitaciones.
+- PATCH19_MODIFIED_FILES.txt — este manifiesto.
+- PATCH19_TEST_RESULTS.txt — resultados de pruebas y build.
+
+RENOMBRADO
+- tests/test_patch18_stabilization.py → tests/test_patch19_stabilization.py.
+
+NOTA: el catálogo de relay refleja hosts comunitarios listados por PPSSPP; su disponibilidad se declara expresamente como no verificada. La creación de salas privadas mediante códigos continúa desactivada.

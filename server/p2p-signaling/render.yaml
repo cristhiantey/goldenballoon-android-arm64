@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: goldenballoon-p2p-signaling
+    runtime: docker
+    dockerfilePath: ./server/p2p-signaling/Dockerfile
+    healthCheckPath: /health
+    plan: free

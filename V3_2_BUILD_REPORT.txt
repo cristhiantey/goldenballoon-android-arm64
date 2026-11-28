@@ -1,0 +1,53 @@
+Golden Balloon Android V3.2 — Local Multiplayer
+===============================================
+
+Base: Golden Balloon Android V3.1.1 Gold UI
+VersionCode: 9
+VersionName: V3.2 Local Multiplayer · Experimental
+Update semver base: 0.3.2
+Architectures retained by build configuration: arm64-v8a + armeabi-v7a
+minSdk: 26
+Target SDK: 35
+
+IMPLEMENTED
+-----------
+- Removed the old Internet/TLS remote-controller classes and UI.
+- Added local multiplayer host/client transport for nearby Android phones.
+- Wi-Fi Direct: Android WifiP2pManager + local TCP socket on port 37232.
+- Bluetooth: classic RFCOMM with an application-specific UUID.
+- Host automatically assigns connected phones to native controller ports 2-4.
+- Guest phones use LocalControllerActivity and do not need a ROM.
+- Input samples are sent at 20 ms intervals with a versioned handshake, sequence counter and range validation.
+- Disconnects neutralize native input to prevent stuck controls.
+- Existing game process remains authoritative and renders the original multiplayer/split-screen.
+- Existing V3.1.1 features remain in place, including ARM64/ARMv7 build configuration, diagnostics, HUD, profiles and Update.
+- Update baseline advanced from 0.3.1 to 0.3.2.
+
+VALIDATION PERFORMED
+--------------------
+PASS tools/android/test_v32_local_multiplayer.py
+PASS tools/android/test_v3_egl_fallback.py
+PASS tests/android/ReleasePolicyTest.java
+PASS Python syntax for package_sdk.py and V3.2 validation script
+PASS legacy Internet remote UI/classes absent from active Android source
+
+APK BUILD STATUS
+----------------
+NOT COMPLETED IN THIS ENVIRONMENT.
+
+Attempted command:
+  python3 tools/android/build.py --sdk-only --install-sdk --abis arm64-v8a,armeabi-v7a --jobs 2
+
+The build stopped before Java/native compilation because the environment could not resolve Google's Android SDK download host:
+  Temporary failure in name resolution
+
+Specifically it could not download:
+  commandlinetools-linux-11076708_latest.zip
+
+This is an SDK/network-environment failure, not a compiler error from the V3.2 changes. No APK is claimed or supplied as compiled from this source in this session. The exact console output is preserved in GoldenBalloon-V3.2-build.log.
+
+USAGE MODEL
+-----------
+V3.2 is local host/controller multiplayer, not mirrored netplay. The host phone runs and renders the game; nearby phones become wireless controllers for players 2-4. Select the original multiplayer mode inside the host game to use the connected players.
+
+For Bluetooth, pair the phones in Android settings first. For Wi-Fi Direct, Android 12 and older may also require Location Services during peer discovery.

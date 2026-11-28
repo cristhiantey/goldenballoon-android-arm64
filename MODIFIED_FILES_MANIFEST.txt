@@ -1,0 +1,21 @@
+GOLDEN BALLOON V4.7.1 · PATCH35 — MANIFIESTO DE ENTREGA DE FUENTE
+
+Objetivo: ampliar la importación estándar automatic XDelta/VCDIFF por firma de contenido, separar variantes ZIP de cadenas explícitas, mostrar resultado persistente de compatibilidad por revisión de ROM y mantener las validaciones estrictas.
+
+Cambios de código:
+- GameActivity.java: clasificación por firma ZIP/VCDIFF, selección de variantes, importación sobre copia temporal y cuadro de resultado persistente.
+- GameSettings.java: estado de importación Legacy en pantalla con estados de análisis, validación, compatibilidad, fallo y cancelación.
+- LegacyModManager.java: detección por firma VCDIFF, extensiones comunes y extensión arbitraria, parser de manifiesto de cadenas y selección obligatoria entre variantes independientes.
+- Se mantiene el decoder nativo xdelta3 v3.2.0 con codecs secundarios none, DJW, FGK y LZMA; no se modifica ni debilita la política de ROM.
+
+Metadatos/build:
+- versionCode 40735, versionName V4.7.1, package ID org.goldenballoon.mobile.
+- Perfiles de ROM us.v77 y us.v80, ABIs ARM64 y ARMv7.
+- Keystore/firma autorizadas externas a la fuente y sin cambios.
+
+Inventario detallado de ficheros: PATCH35_MODIFIED_FILES.txt.
+Informes y pruebas: PATCH35_FIXES_ES.md, PATCH35_AUDIT_REPORT_ES.md y PATCH35_TEST_RESULTS.txt.
+
+Límites: no se declara compatibilidad universal con formatos que no sean VCDIFF ni con codecs secundarios desconocidos; el motor continúa exigiendo ROM DKR US 1.0/1.1 limpia y salida exacta de 12 MiB. No se generó APK ni se ejecutó una decodificación con ROM real en este entorno.
+
+PATCH35 agrega inspección automática del contenido ZIP/VCDIFF, indicios de base desde el application header y errores DKR más específicos.

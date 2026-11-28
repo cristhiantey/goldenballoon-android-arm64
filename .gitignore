@@ -1,0 +1,23 @@
+# ROM y derivados: NUNCA subir (ver DISCLAIMER.md)
+*.z64
+*.n64
+*.v64
+*.rom
+*.xdelta
+baserom.*
+# Firma: la clave privada jamas va al repositorio
+*.keystore
+*.jks
+*.p12
+*.pem
+keystore.properties
+# Salidas de compilacion
+out/
+.build-tools/
+build/
+*.apk
+*.aab
+__pycache__/
+.pytest_cache/
+# Generados del empaquetador
+**/generated/

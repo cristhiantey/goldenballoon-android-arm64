@@ -1,0 +1,26 @@
+Golden Balloon V4.7.1 · PATCH21 — RESULTADOS DE VALIDACIÓN
+
+VALIDACIÓN AUTOMATIZADA EJECUTADA
+1. python -m pytest -q tests --maxfail=1
+   Resultado: 54 passed (0.38 s).
+   Alcance: contratos de fuente/regresión y pruebas nativas locales incluidas en la suite.
+
+2. cc -std=c11 -Wall -Wextra -Werror -I platform tests/test_android_output.c platform/android/android_output.c -lm -pthread
+   Resultado: PASS.
+   La prueba cubre opciones de salida, recepción remota/timeout y muestras PCM. Comprueba que apagar el limitador tras una señal fuerte produce bypass PCM sin la atenuación residual anterior.
+
+3. node --test server/p2p-signaling/test/server.test.js
+   Resultado: 20 tests passed, 0 failed (17 subtests principales, con subtests para capacidades 2/3/4).
+   Alcance: servicio de señalización/matchmaking, capacidad, filtros, códigos de invitación desactivados y selección de relay configurado.
+
+LIMITACIONES ABIERTAS (NO PRESENTAR COMO SUPERADAS)
+- No se compiló APK ni se ejecutó Gradle/Android NDK en este entorno: ANDROID_HOME y ANDROID_SDK_ROOT no están definidos y no hay android.jar/sdmanager/Gradle disponible para la compilación Android.
+- No se pudo validar visualmente en un teléfono el cambio de región, el retroceso del selector CPU, las posiciones del HUD, el sonido ni el impulso L de Wizpig. Las pruebas de código no sustituyen el ensayo interactivo.
+- No se validó una conexión P2P de extremo a extremo entre dos redes externas, NAT/CGNAT ni el relay de juego. Las pruebas de señalización solo validan el servicio; el servidor de signaling no transporta los paquetes de partida y por sí solo no prueba que la ruta de transporte de juego esté desplegada y accesible.
+- El test UDP incluido en la suite es de loopback local, no una prueba de NAT entre teléfonos.
+
+IDENTIDAD / ENTREGA
+- Package ID: org.goldenballoon.mobile (sin cambios).
+- Versión visible: V4.7.1 (sin cambios).
+- versionCode predeterminado: 40721, para que Android trate PATCH21 como actualización sobre 40720.
+- Se entrega solo código fuente; no se adjunta APK ni se declara una firma de publicación generada. Para actualizar una instalación existente se debe usar la misma clave de firma de la distribución original.

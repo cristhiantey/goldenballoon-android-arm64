@@ -1,0 +1,9 @@
+{
+  "fixture_name": "dkr-oot64-1.1(sixtyfour).zip",
+  "readme_title": "Diddy Kong Racing - Ocarina of Time",
+  "archive_entries": ["DKR-OOT-64-1.1.xdelta", "DKR-OOT.txt"],
+  "patch_size_bytes": 429910,
+  "vcdiff_signature_hex": "d6c3c400",
+  "base_rom_build": "us.v77",
+  "base_rom_build_evidence": "The supplied app screenshot shows Base US 1.0 and a 12 MiB output with SHA-256 verification; the README labels the mod version as 1.1, not the base ROM revision."
+}

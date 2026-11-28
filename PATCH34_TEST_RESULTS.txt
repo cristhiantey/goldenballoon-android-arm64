@@ -1,0 +1,21 @@
+Golden Balloon V4.7.1 PATCH34 — resultados de verificación
+
+Fuente base: GoldenBalloon-V4.7.1-PATCH33-SOURCE.
+Salida de fuente: versionCode 40734; versionName V4.7.1.
+
+Pruebas completadas:
+  - pytest -q: 113 passed, 0 failed.
+  - JavaSyntaxCheck sobre los fuentes Java Android: PASS (parseo únicamente; Android type-check no realizado).
+  - bash -n tools/android/build_v47.sh: PASS.
+  - python3 -m py_compile tools/android/package_sdk.py tests/test_v471_patch_40734_xdelta_variants.py: PASS.
+  - Inspección de archivos de ejemplo: los dos .xdelta independientes presentan firma VCDIFF D6 C3 C4 00; el ZIP Haunter contiene dos variantes .xdelta y un README que pide ROM DKR original v1.0 sin byte-swap.
+  - Contratos de fuente: detección por firma, variantes vs. cadena explícita, validación ROM US 1.0/1.1, compresores xdelta3 habilitados y estado visual persistente: PASS.
+  - tools/android/check_revision.py: PASS en suites host C (vídeo, audio, mando, Android output, shader GLES y mapa de personajes), SaveDataManager Java host, catálogo español (395 comprobaciones) y 7 pruebas del servicio controlador/relay.
+
+Pruebas no ejecutadas:
+  - tools/android/test_xdelta_compat_matrix.py: SKIP, exit code 77, no existe binario xdelta3 en PATH ni se ha configurado XDELTA3. No se declara round-trip PASS.
+  - No hay Android SDK/NDK configurados (`ANDROID_HOME` y `ANDROID_NDK_HOME` vacíos), por tanto no se realizó build APK.
+  - No se adjuntó ROM limpia legal de 12 MiB para US 1.0/US 1.1, por tanto no se decodificaron los tres mods de prueba ni se confirmó la salida nativa.
+  - No se firmó ni instaló APK: la keystore autorizada no se incluye.
+
+Identidad conservada: org.goldenballoon.mobile · versionName V4.7.1 · versionCode 40734 · motores us.v77/us.v80 · ARM64/ARMv7. La firma original sigue externa.

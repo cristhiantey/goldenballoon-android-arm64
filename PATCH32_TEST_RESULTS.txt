@@ -1,0 +1,29 @@
+Golden Balloon V4.7.1 PATCH32 — resultados de verificaciones de fuente
+
+Prueba dedicada:
+  python3 tools/android/test_patch32_v77_model_cache.py
+  Result: 18/18 checks PASS
+
+Pruebas ejecutadas:
+  - Contratos fuente de reserva/rollback de caché v77/v80.
+  - Guardas de puntero nulo antes de desreferenciar ObjectModel, incluyendo hits de caché vacíos y liberación de instancias inválidas.
+  - Validación de rangos, tamaños y DMA de recursos de modelos y animaciones.
+  - Liberación segura de cargas parciales de animación.
+  - Límites de tablas de modelos/animaciones durante la inicialización.
+  - Reversión correcta de slots cuando una carga anidada reserva un slot posterior.
+  - Comprobación de memoria del encabezado gzip antes de DMA.
+  - Validación de índices y límites de la caché.
+  - Preservación de los perfiles nativos v77/v80 y del package ID.
+  - Sintaxis shell del script Android.
+  - Sintaxis Python de herramientas y test de regresión.
+
+No ejecutado expresamente:
+  - CMake/NDK/Clang o cualquier compilación nativa.
+  - Gradle/javac/D8/aapt2/apksigner.
+  - Generación o modificación de APK.
+  - Ejecución de ROM US 1.0/US 1.1 en un dispositivo físico.
+  - Captura de logcat/tombstone del cierre tardío reportado.
+
+Suite general del repositorio: 104 pruebas PASS (pytest -q).
+
+Estado: solo fuente. Los PASS se limitan a las verificaciones estáticas indicadas; no equivalen a prueba de gameplay.

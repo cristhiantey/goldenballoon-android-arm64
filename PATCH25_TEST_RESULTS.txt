@@ -1,0 +1,12 @@
+GOLDEN BALLOON V4.7.1 · PATCH25 — RESULTADOS DE VERIFICACIÓN
+
+PASS — pytest: 73/73 tests
+PASS — CMake dual-engine block: configure + build de un proyecto aislado, generó libmain.so y libmain_us10.so; el segundo compila con VERSION_us_v77.
+PASS — contratos fuente: targets Android, empaquetado esperado, selección desde huella verificada, indicador de revisión, perfil nativo y guardas Legacy.
+PASS — verificación de código: package ID, versionName y ABI esperados conservados; versionCode fuente 40725.
+
+NO REALIZADO — compilación completa del juego Android: no hay Android SDK/NDK ni android.jar en este entorno. Una configuración exploratoria del CMake raíz sin la toolchain NDK no se considera una compilación Android y no se declara como PASS.
+NO REALIZADO — verificación de APK final: no se ha generado APK en este entorno.
+NO REALIZADO — prueba de ROM real/dispositivo: no se incluye ni se ha ejecutado una ROM de prueba.
+
+Conclusión: la fuente ahora compila dos perfiles nativos separados y conecta la selección de uno de ellos a una revisión de ROM validada. Falta confirmar el resultado extremo a extremo en una compilación Android real y en dispositivo antes de distribuirla.

@@ -1,0 +1,53 @@
+GOLDEN BALLOON V4.7.1 PATCH27 — LISTADO DE ARCHIVOS
+
+Archivos modificados respecto al ZIP PATCH26 de entrada (37):
+- CMakeLists.txt
+- MODIFIED_FILES_MANIFEST.txt
+- PATCH_HISTORY.md
+- android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java
+- android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java
+- docs/ROM_REVISIONS.md
+- game/src/objects.c
+- game/src/objects.h
+- game/src/thread3_main.c
+- platform/asset_swap.c
+- platform/asset_swap.h
+- platform/rom_io.c
+- tests/test_patch19_stabilization.py
+- tests/test_patch20_regressions.py
+- tests/test_patch21_regressions.py
+- tests/test_patch23_responsive_launcher.py
+- tests/test_patch24_rom_us10_mod_compat.py
+- tests/test_patch25_dual_rom_engine.py
+- tests/test_v45_android_contracts.py
+- tests/test_v471_patch_40717_robustness.py
+- tests/test_v47_patch_40703.py
+- tests/test_v47_patch_40704.py
+- tests/test_v47_patch_40705.py
+- tests/test_v47_patch_40706_mods.py
+- tests/test_v47_patch_40707_rocket_lifecycle.py
+- tests/test_v47_patch_40708_rocket_visibility.py
+- tests/test_v47_patch_40709_tracks.py
+- tests/test_v47_patch_40710_content_import.py
+- tests/test_v47_patch_40711_gameplay_texture_optimization.py
+- tests/test_v47_patch_40712_mod_manager.py
+- tests/test_v47_patch_40713_store_legacy.py
+- tests/test_v47_patch_40714_p2p_direct_local.py
+- tests/test_v47_patch_40715_global_matchmaking.py
+- tests/test_v47_patch_40716.py
+- tools/android/build_v47.sh
+- tools/android/package_sdk.py
+- tools/android/test_v40_native_multiplayer.py
+
+Archivos añadidos (7):
+- PATCH27_AUDIT_REPORT_ES.md
+- PATCH27_FIXES_ES.md
+- PATCH27_TEST_RESULTS.txt
+- tests/native/magic_codes_table_test.c
+- tests/native/rom_validation_policy_test.c
+- tests/test_patch27_magic_codes_table.py
+- PATCH27_MODIFIED_FILES.txt (este listado)
+
+No se eliminaron archivos del árbol fuente de entrada.
+
+Cambios principales de runtime: CMakeLists.txt; GameActivity.java; objects.c/objects.h; thread3_main.c; asset_swap.c/asset_swap.h; rom_io.c; build_v47.sh; package_sdk.py. Las demás modificaciones son contratos de pruebas que acompañan el incremento de versionCode interno 40727 y la auditoría.

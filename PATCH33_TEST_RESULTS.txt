@@ -1,0 +1,27 @@
+Golden Balloon V4.7.1 PATCH33 — resultados de verificación
+
+Base: GoldenBalloon-V4.7.1-PATCH32-SOURCE.
+
+Pruebas automáticas:
+  - `pytest -q`: 108 passed, 0 failed (ejecución final).
+  - `bash -n tools/android/build_v47.sh`: PASS.
+  - `python3 -m py_compile` en scripts Python y tests del árbol: PASS.
+  - Parseo XML del AndroidManifest: PASS.
+  - Identidad de empaquetado comprobada en el packager: package `org.goldenballoon.mobile`, visible `V4.7.1`, versionCode `40733`.
+  - El paquete DKR-OOT aportado contiene una cabecera VCDIFF válida (`d6 c3 c4 00`), 429.910 bytes; incluye un solo `.xdelta` y no incluye `rom-base.json`.
+  - `tools/android/test_xdelta_compat_matrix.py`: SKIP (código 77), porque no hay ejecutable `xdelta3` disponible en el entorno. No se declara PASS para la matriz binaria.
+
+Contratos revisados:
+  - `game.rom` se valida nativamente antes de inferir la base del ZIP.
+  - ZIP sin `rom-base.json` hereda `us.v77` o `us.v80` solo desde la ROM limpia importada y fingerprint-verificada.
+  - `rom-base.json` explícito continúa validando schema y fingerprint oficial US 1.0/US 1.1; si no coincide con la ROM importada, se rechaza.
+  - JNI conserva validación estricta de la ROM fuente, cabecera VCDIFF, revisión esperada, tamaño de entrada/salida, tabla de recursos y escritura atómica de copia privada.
+  - La ROM original permanece intacta y se mantiene el motor dual `libmain_us10.so`/`libmain.so`.
+
+No ejecutado / limitaciones:
+  - No se aplicó el ZIP DKR-OOT real contra una ROM limpia: no se adjuntó una ROM base legal de prueba y no existe el ejecutable `xdelta3` en el entorno.
+  - No se ejecutó CMake/NDK ni el empaquetado Android; no se detectaron SDK/NDK, adb, aapt2, d8 ni apksigner.
+  - No se produjo APK firmada: la keystore original y sus secretos no forman parte del paquete fuente.
+  - No se hizo prueba de instalación, gameplay, audio o visuales del mod en un dispositivo.
+
+Estado: fuente PATCH33 con regresiones de código aprobadas; aplicación real del parche y prueba Android quedan pendientes de una compilación con el entorno de publicación y verificación local con la ROM base del usuario.

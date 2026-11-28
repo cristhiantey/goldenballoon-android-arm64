@@ -1,0 +1,18 @@
+Golden Balloon V4.7.1 · PATCH22 — RESULTADOS DE VALIDACIÓN (FUENTE)
+
+Pruebas ejecutadas desde el árbol fuente PATCH22:
+- `python -m py_compile tools/android/package_sdk.py tools/android/build.py`: PASS.
+- `bash -n tools/android/build_v47.sh`: PASS.
+- `python -m pytest -q --import-mode=importlib tests`: 59 passed.
+- `node --test server/p2p-signaling/test/server.test.js`: 20 passed.
+- Intento de análisis sintáctico Java con `javac` sin Android SDK: no se encontraron diagnósticos sintácticos (el proceso no puede compilar por falta de clases del Android SDK y SDL).
+
+No ejecutado / no afirmado:
+- No se produjo un APK: el entorno de trabajo no tiene un SDK/NDK Android configurado.
+- No se ejecutó una prueba instrumentada en Android ni se verificó la presentación visual del joystick en un dispositivo real.
+- No se validó el tráfico gameplay P2P directo entre dos dispositivos/redes; las pruebas del servidor de señalización son pruebas de servicio, no prueba de NAT traversal ni de juego entre pares.
+
+Auditoría de informes aportados:
+- Varios informes muestran salida reportada por Android como `LOW_MEMORY` con PSS aproximado de 293–434 MiB en las muestras adjuntas.
+- Otros informes muestran `REMOVE TASK` / detención solicitada por el usuario.
+- Los informes visibles no incluyen una traza fatal nativa que permita atribuir de forma concluyente la desaparición del personaje a un bug específico del joystick. Se corrigió la apropiación accidental de puntero multitáctil: el stick solo se asigna al puntero que empieza dentro de su zona. Hace falta comprobar el síntoma con un dispositivo físico.

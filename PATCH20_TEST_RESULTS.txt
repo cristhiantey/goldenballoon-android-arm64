@@ -1,0 +1,28 @@
+Golden Balloon V4.7.1 — PATCH20 (corrección de compilación Java, mismo parche)
+
+Código fuente
+- Corregido GameSettings.java: el resultado de View.getParent() es ViewParent y no se puede asignar directamente a View. Ahora se valida con instanceof ScrollView antes del cast.
+- Añadido contrato de regresión que falla si se reintroduce la asignación incompatible.
+
+Python / source-contract tests
+Command: python3 -m pytest -q tests --disable-warnings --maxfail=1
+Result: 46 passed in 0.57s
+
+Python syntax validation
+Command: python3 -m py_compile tools/android/package_sdk.py tests/*.py
+Result: passed (no output/errors)
+
+Node / signaling backend tests
+Command: npm test (server/p2p-signaling)
+Result: 20 passed, 0 failed, 0 skipped
+
+Android Java/native build
+- La causa de código informada por el usuario quedó corregida en el fuente.
+- No fue posible ejecutar una compilación Android completa en este entorno: no hay android.jar/SDK/NDK disponibles y la descarga de SDL2-2.32.8 falla por DNS. Por tanto, no se afirma que todo el módulo Android haya superado javac ni se adjunta un APK compilado.
+- El contrato estático valida el tipo de getParent() y la conversión segura; la compilación integral debe repetirse en Colab con SDK/NDK y dependencias disponibles.
+
+Dispositivos físicos no probados
+- Partida rápida y P2P entre dos dispositivos/redes.
+- Audio continuo y renderizado en dispositivos reales.
+
+El número de parche y versionCode no cambian: PATCH20 / 40720.

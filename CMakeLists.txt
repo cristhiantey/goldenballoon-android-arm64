@@ -555,6 +555,7 @@ set(PLATFORM_SOURCES
     ${CMAKE_SOURCE_DIR}/platform/rom_id.c          # which DKR revision is this?
     ${CMAKE_SOURCE_DIR}/platform/rom_validation.c  # authoritative full-image gate
     ${CMAKE_SOURCE_DIR}/platform/sha256.c
+    ${CMAKE_SOURCE_DIR}/platform/sha1.c
     ${CMAKE_SOURCE_DIR}/platform/save_codec.c
     ${CMAKE_SOURCE_DIR}/platform/virtual_pak.c
     ${CMAKE_SOURCE_DIR}/platform/ghost_bank.c # per-(level, vehicle) TT ghost bank (issue #46)
@@ -660,6 +661,13 @@ list(REMOVE_ITEM FAST3D_SOURCES
     ${CMAKE_SOURCE_DIR}/platform/fast3d/gfx_webgpu_fault.c
     ${CMAKE_SOURCE_DIR}/platform/fast3d/gfx_webgpu_surface_policy.c
     ${CMAKE_SOURCE_DIR}/platform/fast3d/gfx_webgpu_shader.c)
+if(ANDROID)
+    # Android V4.3 ships OpenGL ES only. Exclude the Vulkan renderer translation
+    # unit at source-list level so Android builds need neither Vulkan headers nor
+    # SDL_Vulkan integration; other native targets retain their existing backend.
+    list(REMOVE_ITEM FAST3D_SOURCES
+        ${CMAKE_SOURCE_DIR}/platform/fast3d/gfx_vulkan.c)
+endif()
 if(EMSCRIPTEN)
     list(REMOVE_ITEM FAST3D_SOURCES ${CMAKE_SOURCE_DIR}/platform/fast3d/gfx_opengl.c)
 endif()
@@ -733,9 +741,16 @@ else()
 endif()
 
 if(ANDROID)
+    # Android V4.3 deliberately ships a single graphics route: OpenGL ES.
+    # Do not compile or package the Vulkan preflight/backend in this target.
     add_library(${MDKR_TARGET} SHARED)
     set_target_properties(${MDKR_TARGET} PROPERTIES OUTPUT_NAME main)
-    target_sources(${MDKR_TARGET} PRIVATE platform/android/android_bridge.c platform/android/android_output.c)
+    target_sources(${MDKR_TARGET} PRIVATE platform/android/android_bridge.c platform/android/android_native_match.c platform/android/android_output.c platform/android/gles_dispatch.c platform/android/v4_online_client.c)
+    # Reuse DKR-R's pinned xdelta3 decoder only; DeltaPatcher's wxWidgets GUI
+    # is desktop-only and is intentionally not linked into the game.
+    include(${CMAKE_SOURCE_DIR}/cmake/gb_legacy_delta.cmake)
+    target_sources(${MDKR_TARGET} PRIVATE platform/android/legacy_delta_jni.c)
+    target_link_libraries(${MDKR_TARGET} PRIVATE GoldenBalloonXDelta)
     target_compile_definitions(${MDKR_TARGET} PRIVATE MGB64_PORTMASTER_GLES=1)
     target_link_options(${MDKR_TARGET} PRIVATE -Wl,--no-undefined
         -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384)
@@ -975,7 +990,7 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(${MDKR_TARGET} PRIVATE m)
     endif()
     if(ANDROID)
-        target_link_libraries(${MDKR_TARGET} PRIVATE GLESv3 EGL android log dl)
+        target_link_libraries(${MDKR_TARGET} PRIVATE android log dl)
     elseif(APPLE)
         # AVFoundation: AVSpeechSynthesizer, behind platform/a11y_speech_mac.mm.
         target_link_libraries(${MDKR_TARGET} PRIVATE ${OPENGL_LIB}
@@ -1971,7 +1986,8 @@ if(NOT EMSCRIPTEN)
                 ${CMAKE_SOURCE_DIR}/platform/rom_id.c
                 ${CMAKE_SOURCE_DIR}/platform/rom_validation.c
                 ${CMAKE_SOURCE_DIR}/platform/fs_utf8.c
-                ${CMAKE_SOURCE_DIR}/platform/sha256.c)
+                ${CMAKE_SOURCE_DIR}/platform/sha256.c
+                ${CMAKE_SOURCE_DIR}/platform/sha1.c)
             target_include_directories(mdkr_app_shell_test PRIVATE
                 ${CMAKE_SOURCE_DIR}/game/include
                 ${CMAKE_SOURCE_DIR}/platform
@@ -3146,3 +3162,55 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND BUILD_TESTING)
         endif()
     endforeach()
 endif()
+
+# Android dual-ROM engine profiles (PATCH25).
+# DKR's decomp contains different compile-time game-code branches for US v1.0
+# (VERSION_us_v77) and US v1.1/EU v1.1 (VERSION_us_v80). A single v80 binary
+# cannot become a real US v1.0 engine merely by relocating the asset LUT, so
+# package both profiles and let Java choose ONLY after a full image fingerprint
+# is validated. This block is intentionally at the end, after every native
+# target property/flag/library has been configured on mdkr64.
+if(ANDROID AND TARGET mdkr64)
+    get_target_property(_gb_us10_sources mdkr64 SOURCES)
+    get_target_property(_gb_us10_defs mdkr64 COMPILE_DEFINITIONS)
+    if(NOT _gb_us10_sources OR _gb_us10_sources STREQUAL "_gb_us10_sources-NOTFOUND")
+        message(FATAL_ERROR "PATCH25 could not clone the configured Android engine source list")
+    endif()
+    add_library(mdkr64_us10 SHARED)
+    target_sources(mdkr64_us10 PRIVATE ${_gb_us10_sources})
+    set_target_properties(mdkr64_us10 PROPERTIES OUTPUT_NAME main_us10)
+
+    foreach(_gb_prop INCLUDE_DIRECTORIES COMPILE_OPTIONS COMPILE_FEATURES LINK_LIBRARIES LINK_OPTIONS LINK_DIRECTORIES)
+        get_target_property(_gb_value mdkr64 ${_gb_prop})
+        if(_gb_value AND NOT _gb_value STREQUAL "_gb_value-NOTFOUND")
+            if(_gb_prop STREQUAL "INCLUDE_DIRECTORIES")
+                target_include_directories(mdkr64_us10 PRIVATE ${_gb_value})
+            elseif(_gb_prop STREQUAL "COMPILE_OPTIONS")
+                target_compile_options(mdkr64_us10 PRIVATE ${_gb_value})
+            elseif(_gb_prop STREQUAL "COMPILE_FEATURES")
+                target_compile_features(mdkr64_us10 PRIVATE ${_gb_value})
+            elseif(_gb_prop STREQUAL "LINK_LIBRARIES")
+                target_link_libraries(mdkr64_us10 PRIVATE ${_gb_value})
+            elseif(_gb_prop STREQUAL "LINK_OPTIONS")
+                target_link_options(mdkr64_us10 PRIVATE ${_gb_value})
+            elseif(_gb_prop STREQUAL "LINK_DIRECTORIES")
+                target_link_directories(mdkr64_us10 PRIVATE ${_gb_value})
+            endif()
+        endif()
+    endforeach()
+
+    if(_gb_us10_defs AND NOT _gb_us10_defs STREQUAL "_gb_us10_defs-NOTFOUND")
+        list(REMOVE_ITEM _gb_us10_defs VERSION_us_v80)
+        target_compile_definitions(mdkr64_us10 PRIVATE ${_gb_us10_defs})
+    endif()
+    target_compile_definitions(mdkr64_us10 PRIVATE VERSION_us_v77)
+
+    foreach(_gb_prop C_STANDARD C_STANDARD_REQUIRED C_EXTENSIONS CXX_STANDARD CXX_STANDARD_REQUIRED CXX_EXTENSIONS C_VISIBILITY_PRESET CXX_VISIBILITY_PRESET VISIBILITY_INLINES_HIDDEN POSITION_INDEPENDENT_CODE INTERPROCEDURAL_OPTIMIZATION)
+        get_target_property(_gb_value mdkr64 ${_gb_prop})
+        if(NOT _gb_value STREQUAL "_gb_value-NOTFOUND" AND NOT _gb_value STREQUAL "")
+            set_target_properties(mdkr64_us10 PROPERTIES ${_gb_prop} "${_gb_value}")
+        endif()
+    endforeach()
+    message(STATUS "PATCH29: revision-specific magic-code index layout, ROM-aware XDelta, dual v80 and VERSION_us_v77 engine images")
+endif()
+

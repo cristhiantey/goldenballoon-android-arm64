@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[2]
+def read(rel): return (ROOT/rel).read_text(encoding='utf-8')
+def require(cond,msg):
+    if not cond:
+        print('FAIL:',msg); raise SystemExit(1)
+manifest=read('android/app/src/main/AndroidManifest.xml')
+room=read('android/app/src/main/java/org/goldenballoon/mobile/NativeRoom.java')
+game=read('android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java')
+settings=read('android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java')
+launcher=read('android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java')
+native=read('platform/android/android_native_match.c')
+joypad=read('game/src/joypad.c')
+thread3=read('game/src/thread3_main.c')
+release=read('android/app/src/main/java/org/goldenballoon/mobile/ReleasePolicy.java')
+update=read('android/app/src/main/java/org/goldenballoon/mobile/UpdateManager.java')
+for p in ['NEARBY_WIFI_DEVICES','ACCESS_FINE_LOCATION','BLUETOOTH_SCAN','BLUETOOTH_CONNECT','BLUETOOTH_ADVERTISE']:
+    require(p in manifest,f'falta permiso {p}')
+require('android.hardware.wifi.direct' in manifest,'falta feature Wi-Fi Direct')
+require('android.hardware.bluetooth' in manifest,'falta feature Bluetooth')
+require('WifiP2pManager' in room and 'ServerSocket' in room,'falta host Wi-Fi Direct/TCP nativo')
+require('listenUsingRfcommWithServiceRecord' in room and 'createRfcommSocketToServiceRecord' in room,'falta RFCOMM Bluetooth')
+require('static native boolean acceptInput' in room and 'static native boolean acceptMenuInput' in room,'entrada remota no llega al backend nativo')
+require('startMenuPump()' in room and 'synchronized void pollNativeMenu()' in room,'handshake local todavía depende del UI timer')
+require('new NativeRoom(this' in game,'GameActivity no crea NativeRoom local')
+require('Crear sala · Wi-Fi Direct' in settings and 'Entrar · Bluetooth' in settings,'faltan acciones local Wi-Fi/Bluetooth')
+require('Multijugador local nativo' in launcher,'launcher no anuncia multijugador local nativo')
+require('mdkr_android_native_match_capture_local_pad' in joypad,'se perdió captura local')
+require('mdkr_android_native_match_apply_pending' in thread3,'se perdió instalación del match nativo')
+require('launch.local_slot_mask=launch.viewport_slot_mask' in native,'cada teléfono no conserva un viewport local')
+require('CURRENT="0.4.0"' in release and 'GoldenBalloon-Android/4.0' in update,'Update no usa V4.0')
+require(not (ROOT/'android/app/src/main/java/org/goldenballoon/mobile/LocalPadLink.java').exists(),'LocalPadLink legado volvió a aparecer')
+require(not (ROOT/'android/app/src/main/java/org/goldenballoon/mobile/RemotePadClient.java').exists(),'RemotePadClient antiguo sigue presente')
+print('PASS V4 local native multiplayer static integration checks')

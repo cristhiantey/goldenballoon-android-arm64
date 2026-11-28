@@ -1,0 +1,23 @@
+Golden Balloon V4.7.1 · PATCH23 — RESULTADOS DE VALIDACIÓN DE FUENTE
+
+Base auditada: V4.6 source + V4.7.1 PATCH22 source. Esta entrega contiene fuente; no afirma que se haya emitido un APK.
+
+Validaciones ejecutadas:
+- `python -m py_compile tools/android/package_sdk.py tools/android/build.py`: PASS.
+- `bash -n tools/android/build_v47.sh`: PASS.
+- `python -m pytest -q --import-mode=importlib tests`: 63 passed.
+- `node --test server/p2p-signaling/test/server.test.js`: 20 passed.
+- `JavaSyntaxCheck` sobre el árbol Java de Android y SDL: PASS (solo parseo; no es un type-check contra Android SDK).
+- Parseo XML de recursos vectoriales de Android: PASS.
+- Contratos de fuente para safe insets, ancho máximo en tablets, orientación de botones, iconos y mensaje de ROM: PASS.
+- Contrato de regresión de rutas PATCH21: Java `getFilesDir()`, motor `SDL_AndroidGetInternalStoragePath()`, sin perfiles internal/external: PASS.
+
+No ejecutado / no afirmado:
+- No se produjo APK porque no hay Android SDK/NDK configurado en este entorno.
+- No se validó el diseño en un dispositivo/emulador real ni en todos los tamaños físicos; las pruebas confirman los contratos fuente, no una captura renderizada en dispositivo.
+- No se realizaron pruebas de juego ni red P2P físicas como parte de esta actualización de interfaz.
+
+ROM admitidas según `platform/rom_id.c` y `platform/rom_validation.c`:
+- Diddy Kong Racing US 1.1 (NTSC-U, Rev 1), build `us.v80`.
+- Diddy Kong Racing European 1.1 (PAL, Rev 1), build `pal.v80`.
+- Las imágenes soportadas deben tener exactamente 12 MiB y pasar la validación de revisión, hash e índice de recursos. Algunos mods Legacy tienen un requisito más estricto de US 1.1.

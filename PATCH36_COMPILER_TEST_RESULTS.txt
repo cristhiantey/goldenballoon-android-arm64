@@ -1,0 +1,41 @@
+Golden Balloon V4.7.1 PATCH36 — resultados de compilación y contratos
+Fecha de revisión: 2026-10-30
+
+1) Suite de regresión
+   Comando: python3 -m pytest -q
+   Resultado: 127 passed
+
+2) C nativo
+   `rom_id.c`, `rom_validation.c` y `modern_character_gameplay_profile.c`
+   compilan por separado con `-std=c99 -Wall -Wextra -Werror`.
+   Resultado: PASS, sin warnings ni errores.
+
+3) Contrato de identificación C/JavaScript
+   `tests/check_rom_revision.py` compara las cinco filas de metadata C/JS y
+   ejecuta ocho cabeceras sintéticas por ambos identificadores.
+   Resultado: PASS; misma decisión, revisión y resultado CRC en los ocho casos.
+
+4) JNI y espejo web
+   `legacy_delta_jni.c` pasa `cc -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror
+   -fsyntax-only` con JNI headers del JDK y un header xdelta3 de declaraciones.
+   Esto comprueba sintaxis/contrato de tipos, no linkea el xdelta3 real.
+   `node --check dist/web/rom-id.js`: PASS.
+
+5) Verificaciones host Android
+   `tools/android/check_revision.py`: compilación/ejecución de suites C host,
+   SaveDataManager host, parseo JavacTask de fuentes Android, catálogo español
+   (395 comprobaciones) y 7 pruebas de controlador Python.
+   Resultado: PASS. `JavaSyntaxCheck` solo verifica sintaxis; no equivale al
+   type-check completo contra android.jar.
+
+6) Límites del entorno
+   No se encontró Android SDK/NDK ni `android.jar` instalados. No se generó
+   `libmain.so`, `libmain_us10.so` ni un APK nuevo. Tampoco se ejecutó el JNI
+   con un xdelta3 enlazado ni la integración del parche real porque no se
+   adjuntaron `us.v77` ni `kazooie_-_syeo.xdelta`. El APK adjunto sigue siendo
+   el binario PATCH36 anterior a esta modificación de fuentes.
+
+7) Alcance que queda pendiente en dispositivo
+   Renderizado de la ROM modificada, audio, carga de modelos/cursos de extremo
+   a extremo, guardados, ciclo de vida Android, rendimiento de búsqueda LUT en
+   dispositivos reales y una cadena XDelta real de varios pasos.

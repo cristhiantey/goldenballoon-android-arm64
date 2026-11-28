@@ -1,0 +1,9 @@
+Golden Balloon V4.7.1 PATCH29 — resultados locales
+
+pytest -q: 86 passed (2.30 s)
+bash -n tools/android/build_v47.sh: PASS
+python3 -m py_compile tools/android/package_sdk.py tools/android/test_v40_native_multiplayer.py: PASS
+
+Tipo de pruebas: contratos estáticos de fuente y pruebas unitarias ya incluidas en el árbol; la suite PATCH29 cubre selección de base XDelta por ROM verificada, límites de salida, indicador por revisión y metadatos de versión.
+
+No ejecutado: build APK Android / NDK, ejecución con ROM comercial limpia US 1.0, gameplay prolongado, ni comparación de crash/tombstone en el dispositivo. En este entorno no está configurado Android SDK/NDK ni hay una ROM limpia de prueba. Por tanto el crasheo posterior a la animación no se declara resuelto.

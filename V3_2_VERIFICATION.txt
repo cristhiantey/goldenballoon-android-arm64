@@ -1,0 +1,21 @@
+Golden Balloon Android V3.2 validation
+UTC: 2026-09-27T05:13:42Z
+
+== Static local multiplayer integration ==
+PASS V3.2 local multiplayer static integration checks
+
+== GLES/PowerVR startup regression ==
+[SDL] GL ready: test / PowerVR test
+[SDL] GL ready: test / PowerVR test
+[SDL] GL ready: test / PowerVR test
+[SDL] GL ready: test / PowerVR test
+PASS: GLES3.2 success, window failure, fallback GLES3.0, all failures, reject GLES2, ANGLE failure -> native GLES; cleanup and PowerVR profile.
+
+== Release/update policy ==
+PASS: numeric release ordering, downgrade/equality rejection, malformed tags and trusted HTTPS origins.
+
+== Python syntax ==
+PASS: Python scripts compile.
+
+== Removed Internet remote controller UI/classes ==
+PASS: legacy Internet remote feature is absent from active Android source.

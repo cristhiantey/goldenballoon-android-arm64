@@ -1,65 +1,83 @@
+# Golden Balloon
 
-# 🎈 Golden Balloon Android
+Port nativo para Android (y escritorio) del clásico kart racer de Nintendo 64
+de 1997, a partir del proyecto comunitario de descompilación de
+**Diddy Kong Racing**. Proyecto de fans, sin afiliación con Nintendo, Rare ni
+Microsoft. Lee **`DISCLAIMER.md`** antes de usarlo.
 
-Port experimental de **Golden Balloon** para dispositivos Android, con soporte para:
+> **Este repositorio no contiene la ROM ni ningún asset del juego original**
+> (sin texturas, música, modelos, fuentes ni datos de niveles). Para jugar
+> necesitas tu propia copia legal del juego, que la app lee en tu dispositivo.
+> La comprobación `tools/check_no_rom.sh` garantiza que el árbol está limpio.
 
-- ✅ ARM64
-- 🧪 ARMv7
-- 🟢 OpenGL ES
-- 🟣 Vulkan experimental
-- 🌐 Multijugador online experimental
-- 🎮 Controles adaptados para Android
-- ⚡ Mejoras de rendimiento y compatibilidad
+## Versión actual: V4.8
 
-> ⚠️ Este proyecto continúa en desarrollo y pueden existir errores dependiendo del dispositivo, GPU, controlador o versión de Android.
+> **Nota de cambios V4.8:** corrección del multijugador online
+> (emparejamiento, cola multi-sala del servidor, fase de conexión en el menú
+> nativo), corrección de 5 errores que impedían compilar la capa Java y
+> nueva firma permanente del proyecto. El detalle completo, con la
+> verificación realizada, está en **`CHANGELOG_V4_8.md`**.
 
----
+- Multijugador online corregido: emparejamiento rápido desde el menú nativo
+  del motor, con fase de conexión al servidor, medición de relays y cola
+  multi-sala en el servidor de señalización.
+- Base PATCH36: validación de ROMs modificadas por XDelta con localización
+  dinámica de la LUT, doble motor US 1.0 (`us.v77`) / US 1.1 (`us.v80`).
+- Cambios completos, verificación y créditos: **`CHANGELOG_V4_8.md`**.
 
-## 📥 Descargas
+## Multijugador online
 
-Puedes descargar las versiones disponibles desde:
+El emparejamiento por Internet necesita el servidor de señalización
+desplegado una vez (gratis). Sin ese paso, el online no puede funcionar:
+**`GUIA_DESPLIEGUE_SERVIDOR.md`**. El modo LAN/local y las salas con código
+entre amigos funcionan sin servidor.
 
-**[GitHub Releases](https://github.com/cristhiantey/goldenballoon-android-arm64/releases/tag/v4.2-android)**
+## Compilar (Android)
 
----
+Requisitos fijados: SDK plataforma 35, Build Tools 35.0.0, NDK
+28.2.13676358, CMake 3.22.1 del SDK, JDK 17, Python 3.12+.
 
-## 🐛 Reportar errores
+```bash
+export GB_SIGNALING_URL='https://tu-servicio-de-senalizacion.example.com'
+# Solo para builds de publicación, con TU clave permanente:
+export GB_RELEASE_BUILD=1
+export GB_SIGNING_KEYSTORE='/ruta/segura/goldenballoon-release.keystore'
+export GB_SIGNING_ALIAS='goldenballoon'
+export GB_SIGNING_STORE_PASSWORD='…'   # nunca en el repositorio
+bash tools/android/build_v48.sh
+```
 
-Si encuentras algún problema, incluye:
+La clave privada de firma **nunca** se incluye en este repositorio. Desde la
+V4.8 el proyecto usa una única clave permanente: todas las actualizaciones
+firmadas con ella se instalan encima de la anterior sin error de firma.
 
-- Modelo del dispositivo
-- Procesador / SoC
-- GPU
-- Versión de Android
-- ARM64 o ARMv7
-- OpenGL ES o Vulkan
-- Descripción del error
+## Estructura
 
----
+- `game/` — código descompilado del juego (términos del proyecto upstream,
+  ver `NOTICE.md` / `THIRD_PARTY.md`).
+- `platform/` — capa nativa del port (render, audio, entrada, red, Android).
+- `android/` — app Android (Java) y menú/hub del sistema.
+- `server/p2p-signaling/` — servidor de emparejamiento (Node, sin
+  dependencias) con sus pruebas.
+- `tools/` — construcción, validación y guardas de publicación.
+- `tests/`, `test/` — suites de regresión.
 
-## 🙏 Créditos
+## Licencia y procedencia
 
-**Golden Balloon original:**  
-[akratch / Golden Balloon](https://github.com/akratch/goldenballoon)
+El código propio del port se ofrece bajo la licencia MIT (`LICENSE`). El
+código descompilado del juego y los componentes de terceros conservan sus
+términos originales: la tabla completa está en `THIRD_PARTY.md` y el resumen
+en `NOTICE.md`.
 
-**Decompilación de Diddy Kong Racing:**  
-[DavidSM64](https://github.com/DavidSM64/Diddy-Kong-Racing) y todos sus contribuidores.
+## Créditos
 
-También créditos a:
+- **Autor y mantenedor:** Cristhiantey ([@cristhiantey](https://github.com/cristhiantey)), autor del proyecto Golden Balloon.
+- **Descompilación base:** comunidad de Diddy Kong Racing (DavidSM64 y
+  contribuidores).
+- **V4.8:** corrección de errores y del multijugador realizada por el autor
+  con asistencia de inteligencia artificial (Muse, de Meta) para la
+  auditoría y la corrección de código — ver `CHANGELOG_V4_8.md`.
 
-- sm64ex / Fast3D
-- ares
-- DKR-R / ThatGuyMcd
-- Rare y los desarrolladores originales de Diddy Kong Racing
-
-**Port y adaptación Android:** Cristhiantey
-
----
-
-## ⚠️ Aviso
-
-Golden Balloon Android **no incluye ninguna ROM ni archivos originales del juego**.
-
-Debes utilizar tu propia copia legal compatible.
-
-Este proyecto no está afiliado ni respaldado oficialmente por Nintendo, Rare ni los propietarios de las marcas relacionadas.
+Se invita a la comunidad a crear sus propias versiones y mejoras a partir de
+este código, respetando `DISCLAIMER.md` y sin distribuir nunca la ROM ni
+assets del juego original.

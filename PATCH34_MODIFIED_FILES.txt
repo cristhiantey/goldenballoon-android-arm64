@@ -1,0 +1,49 @@
+Golden Balloon V4.7.1 — inventario exacto de PATCH34
+
+Comparación de bytes contra GoldenBalloon-V4.7.1-PATCH33-SOURCE.
+Elementos distintos: 40 (incluye este inventario).
+
+Estado      | Ruta relativa al directorio raíz de la fuente
+------------|------------------------------------------------
+MODIFICADO  | MODIFIED_FILES_MANIFEST.txt
+AÑADIDO     | PATCH34_AUDIT_REPORT_ES.md
+AÑADIDO     | PATCH34_FIXES_ES.md
+AÑADIDO     | PATCH34_MODIFIED_FILES.txt
+AÑADIDO     | PATCH34_TEST_RESULTS.txt
+MODIFICADO  | PATCH_HISTORY.md
+MODIFICADO  | android/app/src/main/java/org/goldenballoon/mobile/GameActivity.java
+MODIFICADO  | android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java
+MODIFICADO  | android/app/src/main/java/org/goldenballoon/mobile/LegacyModManager.java
+MODIFICADO  | docs/ROM_REVISIONS.md
+MODIFICADO  | tests/test_patch19_stabilization.py
+MODIFICADO  | tests/test_patch20_regressions.py
+MODIFICADO  | tests/test_patch21_regressions.py
+MODIFICADO  | tests/test_patch23_responsive_launcher.py
+MODIFICADO  | tests/test_patch24_rom_us10_mod_compat.py
+MODIFICADO  | tests/test_patch25_dual_rom_engine.py
+MODIFICADO  | tests/test_v45_android_contracts.py
+MODIFICADO  | tests/test_v471_patch_40717_robustness.py
+MODIFICADO  | tests/test_v471_patch_40729_xdelta_rom_status.py
+MODIFICADO  | tests/test_v471_patch_40733_xdelta_zip_base.py
+AÑADIDO     | tests/test_v471_patch_40734_xdelta_variants.py
+MODIFICADO  | tests/test_v47_patch_40703.py
+MODIFICADO  | tests/test_v47_patch_40704.py
+MODIFICADO  | tests/test_v47_patch_40705.py
+MODIFICADO  | tests/test_v47_patch_40706_mods.py
+MODIFICADO  | tests/test_v47_patch_40707_rocket_lifecycle.py
+MODIFICADO  | tests/test_v47_patch_40708_rocket_visibility.py
+MODIFICADO  | tests/test_v47_patch_40709_tracks.py
+MODIFICADO  | tests/test_v47_patch_40710_content_import.py
+MODIFICADO  | tests/test_v47_patch_40711_gameplay_texture_optimization.py
+MODIFICADO  | tests/test_v47_patch_40712_mod_manager.py
+MODIFICADO  | tests/test_v47_patch_40713_store_legacy.py
+MODIFICADO  | tests/test_v47_patch_40714_p2p_direct_local.py
+MODIFICADO  | tests/test_v47_patch_40715_global_matchmaking.py
+MODIFICADO  | tests/test_v47_patch_40716.py
+MODIFICADO  | tools/android/build_v47.sh
+MODIFICADO  | tools/android/package_sdk.py
+MODIFICADO  | tools/android/test_patch32_v77_model_cache.py
+MODIFICADO  | tools/android/test_v40_native_multiplayer.py
+AÑADIDO     | PATCH34_MODIFIED_FILES.txt (este inventario)
+
+No se sustituyó el decoder upstream, los motores de ROM, la identidad de package ni el sistema de firma. La keystore autorizada sigue externa.
