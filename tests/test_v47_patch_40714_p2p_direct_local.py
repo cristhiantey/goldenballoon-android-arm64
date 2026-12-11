@@ -28,10 +28,10 @@ notes = read("V4_7_PATCH_40714_DIRECT_P2P_MATCH_LOCAL_NOTES.md")
 def test_patch14_metadata_and_android_abis():
     assert "GB_VERSION_CODE:-40736" in build
     assert "GB_VERSION_CODE <= 40735" in build
-    assert "GB_VERSION_CODE','40800'" in packager
+    assert "GB_VERSION_CODE','40900'" in packager
     assert "arm64-v8a,armeabi-v7a" in build
     assert "org.goldenballoon.mobile" in activity
-    assert "GB_VERSION_NAME','V4.8'" in packager
+    assert "GB_VERSION_NAME','V4.9'" in packager
 
 
 def test_gameplay_input_prefers_direct_udp_with_sparse_repair():

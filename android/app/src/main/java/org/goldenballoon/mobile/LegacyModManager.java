@@ -45,13 +45,69 @@ final class LegacyModManager {
     }
     private static final class BaseSpec {
         final String build;
-        BaseSpec(String value){build=value;}
+        final boolean declared;
+        BaseSpec(String value){this(value,false);}
+        BaseSpec(String value,boolean declared){build=value;this.declared=declared;}
     }
     private LegacyModManager() {}
     static File root(Context c){return new File(c.getFilesDir(),"legacy-mods");}
+
+    /**
+     * ROM library: every clean version the player imports or finds by
+     * scanning is kept separately (roms/us.v77.rom, us.v80.rom, pal.v80.rom)
+     * so a Legacy mod can always decode against the exact base it declares,
+     * even while another version is the active game.rom. That is what makes
+     * US 1.0 mods installable for a US 1.1 player who also owns the 1.0
+     * copy: the patch is applied to its real base and runs on the matching
+     * engine profile, never forced onto the wrong revision.
+     */
+    static File romLibraryDir(Context c){return new File(c.getFilesDir(),"roms");}
+    static File libraryRomFile(Context c,String build){
+        if(build==null)return null;
+        return new File(romLibraryDir(c),build+".rom");
+    }
+    /** Verified library ROM for a build, or null. Fingerprint-checked. */
+    static File libraryRom(Context c,String build){
+        File f=libraryRomFile(c,build);
+        return f!=null&&build.equals(identifyCleanRom(f))?f:null;
+    }
+    /** Builds present in the library (existence + size; verified on use). */
+    static java.util.Set<String> storedRomBuilds(Context c){
+        java.util.Set<String> builds=new java.util.HashSet<>();
+        for(String build:new String[]{BUILD_US10,BUILD_US11,RomBuildInfo.EU11}){
+            File f=libraryRomFile(c,build);
+            if(f!=null&&f.isFile()&&f.length()==ROM_BYTES)builds.add(build);
+        }
+        return builds;
+    }
+    /** Keep a verified clean ROM in the library under its build name. */
+    static void storeRomInLibrary(Context c,File romFile,String build){
+        if(romFile==null||build==null||!build.equals(identifyCleanRom(romFile)))return;
+        try{
+            File dir=romLibraryDir(c);
+            if(!dir.isDirectory()&&!dir.mkdirs()&&!dir.isDirectory())return;
+            File dest=libraryRomFile(c,build);
+            if(dest.getCanonicalFile().equals(romFile.getCanonicalFile()))return;
+            File tmp=new File(dir,"."+build+".part");
+            copyFile(romFile,tmp,ROM_BYTES);
+            if(!build.equals(identifyCleanRom(tmp))){tmp.delete();return;}
+            if(!tmp.renameTo(dest)){tmp.delete();}
+        }catch(Exception ignored){}
+    }
+    /**
+     * The clean base file for a build: the active game.rom when it matches,
+     * otherwise the library copy. Null when the player does not have that
+     * version stored yet.
+     */
+    static File resolveBaseRomFile(Context c,String build){
+        if(build==null)return null;
+        File active=new File(c.getFilesDir(),"game.rom");
+        if(build.equals(identifyCleanRom(active)))return active;
+        return libraryRom(c,build);
+    }
     private static File installedDir(Context c){return new File(root(c),"installed");}
     private static File activeMarker(Context c){return new File(root(c),"active.json");}
-    static String requirementDetails(){return ROM_REQUIREMENT+". Los .xdelta sueltos y los ZIP sin rom-base.json usan la revisión real de game.rom. El resultado XDelta puede tener tamaño variable (hasta 64 MiB, límite del cartucho N64) siempre que su cabecera identifique Diddy Kong Racing, conserve la revisión base y la tabla maestra de recursos apunte únicamente a bytes presentes; la ROM base limpia sigue exigiendo 12 MiB exactos. Se reconocen VCDIFF/XDelta por firma interna (.xdelta, .xdelta3, .xd3, .vcdiff, .vcd, .delta, .patch o extensión arbitraria). Los ZIP sin rom-base.json heredan game.rom solo tras verificar tamaño, huella y estructura; un rom-base.json explícito debe coincidir. Para una cadena se exige patches.txt/patches.manifest; varios parches sin manifiesto se muestran como variantes independientes. La ROM original permanece intacta.";}
+    static String requirementDetails(){return ROM_REQUIREMENT+". Cada versión limpia que importas o encuentras escaneando queda guardada en la biblioteca de ROMs, y cada mod se aplica sobre la base exacta que declara (US 1.0 o US 1.1), aunque estés jugando con la otra versión. El resultado XDelta puede tener tamaño variable (hasta 64 MiB, límite del cartucho N64) siempre que su cabecera identifique Diddy Kong Racing, conserve la revisión base y la tabla maestra de recursos apunte únicamente a bytes presentes; la ROM base limpia sigue exigiendo 12 MiB exactos. Se reconocen VCDIFF/XDelta por firma interna (.xdelta, .xdelta3, .xd3, .vcdiff, .vcd, .delta, .patch o extensión arbitraria). Los ZIP sin rom-base.json heredan game.rom solo tras verificar tamaño, huella y estructura; un rom-base.json explícito debe coincidir. Para una cadena se exige patches.txt/patches.manifest; varios parches sin manifiesto se muestran como variantes independientes. La ROM original permanece intacta.";}
 
     static Installed prepare(Context context,File candidate,String id,String title,String version,String expectedSha) throws IOException {
         return prepare(context,candidate,id,title,version,expectedSha,null);
@@ -64,22 +120,15 @@ final class LegacyModManager {
         if(!isZip&&!isXdelta)throw new IOException("El archivo no es un ZIP válido ni un parche XDelta/VCDIFF. Se admiten archivos .xdelta, .xdelta3, .xd3, .vcdiff, .vcd y .delta por su firma interna.");
         if(candidate.length()<4||candidate.length()>(isZip?MAX_PACKAGE_BYTES:MAX_PATCH_BYTES))throw new IOException("El paquete supera el límite seguro (ZIP 256 MiB; parche individual 64 MiB).");
         if(!SAFE_ID.matcher(id==null?"":id).matches())id="local_"+hashString(candidate.getName()).substring(0,20);
-        File source=new File(context.getFilesDir(),"game.rom");
-        if(!source.isFile()||source.length()!=ROM_BYTES)throw new IOException("Falta la ROM original sin comprimir de 12 MiB. Se admite US 1.0 o US 1.1 limpia, según la base del mod; la ROM original no se modificará.");
-        String romError=LauncherActivity.nativeValidate(source.getAbsolutePath());
-        if(romError!=null)throw new IOException("La ROM base no supera la validación de estructura, huella y tabla de recursos: "+romError);
-        String sourceBuild=cleanRomBuild(source);
-        if(sourceBuild==null)throw new IOException("La ROM original no coincide con una referencia limpia admitida (US 1.0 o US 1.1). EU, dumps modificados y cabeceras adicionales no son intercambiables.");
-        // Neither a loose XDelta file nor an old ZIP without rom-base.json
-        // declares its source revision. Bind both formats to the clean ROM that
-        // was just fingerprint-verified above. A present manifest remains an
-        // explicit pin and is never overridden by the currently selected ROM.
-        // The native decoder validates the actual VCDIFF source and the output
-        // revision on every step, so this does not make incompatible patches pass.
-        BaseSpec baseSpec=isZip?readBaseSpec(candidate,sourceBuild):new BaseSpec(sourceBuild);
-        if(!sourceBuild.equals(baseSpec.build))throw new IOException("Este mod está declarado para "+baseLabel(baseSpec.build)+", pero game.rom es "+baseLabel(sourceBuild)+". No se aplicó ningún parche; elige un mod creado para esa revisión.");
-        String sourceHash=sha256NormalizedRom(source);
-        String sourceSha1=sourceBuild.equals(BUILD_US10)?sha1NormalizedRom(source):"";
+        // The active game.rom may be any admitted version (or none yet).
+        // The mod itself declares which clean base it needs — rom-base.json
+        // first, then the VCDIFF application header — and that base is
+        // resolved from the active ROM or the ROM library, so a US 1.0 mod
+        // installs for a US 1.1 player who also stored the 1.0 copy.
+        File activeRomFile=new File(context.getFilesDir(),"game.rom");
+        String activeBuild=identifyCleanRom(activeRomFile);
+        if(BUILD_US10.equals(activeBuild)||BUILD_US11.equals(activeBuild)||RomBuildInfo.EU11.equals(activeBuild))
+            storeRomInLibrary(context,activeRomFile,activeBuild);
 
         File dir=installedDir(context);
         if(!dir.isDirectory()&&!dir.mkdirs()&&!dir.isDirectory())throw new IOException("No se pudo crear el almacenamiento privado de mods Legacy.");
@@ -115,9 +164,23 @@ final class LegacyModManager {
                     throw new IOException("La cadena VCDIFF mezcla revisiones base ("+baseLabel(headerBuild)+" y "+baseLabel(declared)+"). Se canceló antes de modificar la ROM.");
                 headerBuild=declared;
             }
-            if(headerBuild!=null&&!headerBuild.equals(baseSpec.build))
-                throw new IOException("El encabezado VCDIFF declara baserom."+headerBuild+", pero la base limpia verificada es "+baseSpec.build+". Revisión base incompatible; no se aplicó el parche.");
-            String expectedBuild=headerBuild!=null?headerBuild:baseSpec.build;
+            BaseSpec manifestSpec=isZip?readBaseSpec(candidate,activeBuild):null;
+            if(headerBuild!=null&&manifestSpec!=null&&manifestSpec.declared&&!headerBuild.equals(manifestSpec.build))
+                throw new IOException("El encabezado VCDIFF declara baserom."+headerBuild+", pero rom-base.json declara "+manifestSpec.build+". Revisión base incompatible; no se aplicó el parche.");
+            String wantedBuild=manifestSpec!=null&&manifestSpec.declared?manifestSpec.build
+                :headerBuild!=null?headerBuild:activeBuild;
+            if(!BUILD_US10.equals(wantedBuild)&&!BUILD_US11.equals(wantedBuild))
+                throw new IOException("Falta una ROM limpia US 1.0 o US 1.1 de 12 MiB para aplicar este mod. Impórtala o búscala en el almacenamiento desde el launcher; quedará guardada en la biblioteca de ROMs.");
+            File source=resolveBaseRomFile(context,wantedBuild);
+            if(source==null)
+                throw new IOException("Este mod necesita la ROM "+baseLabel(wantedBuild)+" como base y todavía no la tienes guardada. En el launcher pulsa «BUSCAR ROM EN EL ALMACENAMIENTO», elige la carpeta donde está tu copia "+romBuildShort(wantedBuild)+" y quedará en la biblioteca; después este mod se instala aunque juegues con otra versión. No se aplicó ningún parche.");
+            String romError=LauncherActivity.nativeValidate(source.getAbsolutePath());
+            if(romError!=null)throw new IOException("La ROM base no supera la validación de estructura, huella y tabla de recursos: "+romError);
+            String sourceBuild=wantedBuild;
+            BaseSpec baseSpec=new BaseSpec(wantedBuild,true);
+            String sourceHash=sha256NormalizedRom(source);
+            String sourceSha1=sourceBuild.equals(BUILD_US10)?sha1NormalizedRom(source):"";
+            String expectedBuild=wantedBuild;
             File current=source;
             for(int i=0;i<chain.size();i++){
                 File next=(i==chain.size()-1)?romPart:new File(dir,"."+key+".chain-"+i+".rom.tmp");
@@ -369,7 +432,7 @@ final class LegacyModManager {
             JSONObject j=new JSONObject(readSmall(marker));String id=j.optString("id","");
             String baseBuild=j.optString("baseRomBuild",REQUIRED_US11_SHA256.equalsIgnoreCase(j.optString("baseSha256",""))?BUILD_US11:"");
             if(!SAFE_ID.matcher(id).matches()||(!BUILD_US10.equals(baseBuild)&&!BUILD_US11.equals(baseBuild)))return null;
-            File original=new File(context.getFilesDir(),"game.rom");if(!original.isFile()||!baseBuild.equals(cleanRomBuild(original)))return null;
+            File original=resolveBaseRomFile(context,baseBuild);if(original==null)return null;
             String originalHash=sha256NormalizedRom(original);
             if(!originalHash.equalsIgnoreCase(j.optString("baseRomSha256",j.optString("baseSha256",""))))return null;
             if(baseBuild.equals(BUILD_US10)&&!sha1NormalizedRom(original).equalsIgnoreCase(j.optString("baseRomSha1","")))return null;
@@ -400,8 +463,18 @@ final class LegacyModManager {
             } catch (Exception ignored) { }
             return null;
         }
+        return identifyCleanRom(source);
+    }
+
+    /**
+     * Identify a clean DKR ROM by fingerprint, whatever its byte order
+     * (.z64/.v64/.n64): returns us.v77, us.v80 or pal.v80, or null when the
+     * file is not an admitted clean 12 MiB ROM. Used by the storage scan
+     * and version selector; never trusts the file name.
+     */
+    static String identifyCleanRom(File source) {
         try {
-            if (!source.isFile() || source.length() != ROM_BYTES) return null;
+            if (source == null || !source.isFile() || source.length() != ROM_BYTES) return null;
             String sha256 = sha256NormalizedRom(source);
             if (REQUIRED_US11_SHA256.equalsIgnoreCase(sha256)) return BUILD_US11;
             if ("584d59412b3a8c675f5569516a0406128028929e31544490a4dbc3ab16a038b9".equalsIgnoreCase(sha256)) return RomBuildInfo.EU11;
@@ -412,7 +485,8 @@ final class LegacyModManager {
 
     static boolean isActive(Context context,String id){File active=activeRom(context);if(active==null)return false;File p=activeMarker(context);if(!p.isFile())return false;try{return id.equals(new JSONObject(readSmall(p)).optString("id",""));}catch(Exception ex){return false;}}
     static void activate(Context context,Installed mod)throws IOException {
-        File source=new File(context.getFilesDir(),"game.rom");if(!source.isFile()||!mod.baseBuild.equals(cleanRomBuild(source)))throw new IOException("La ROM de origen ya no coincide con la base "+baseLabel(mod.baseBuild)+" del mod; no se activó el parche.");
+        File source=resolveBaseRomFile(context,mod.baseBuild);
+        if(source==null)throw new IOException("Falta la ROM base "+baseLabel(mod.baseBuild)+" en la biblioteca; búscala en el almacenamiento desde el launcher. No se activó el parche.");
         String baseHash=sha256NormalizedRom(source);
         String baseSha1=mod.baseBuild.equals(BUILD_US10)?sha1NormalizedRom(source):"";
         if(!mod.output.isFile()||!mod.outputSha256.equalsIgnoreCase(sha256NormalizedRom(mod.output)))throw new IOException("La salida temporal ha cambiado; vuelve a preparar el mod.");
@@ -454,8 +528,6 @@ final class LegacyModManager {
 
     /** ZIP root manifest: explicitly pins a chain to one known clean base build. */
     private static BaseSpec readBaseSpec(File zip,String detectedBuild)throws IOException{
-        if(!BUILD_US10.equals(detectedBuild)&&!BUILD_US11.equals(detectedBuild))
-            throw new IOException("No hay una ROM base US 1.0/US 1.1 verificada para inferir el origen del ZIP.");
         try(ZipFile z=new ZipFile(zip)){
             ZipEntry spec=null;java.util.Enumeration<? extends ZipEntry> entries=z.entries();int total=0;
             while(entries.hasMoreElements()){
@@ -466,7 +538,11 @@ final class LegacyModManager {
                     spec=e;
                 }
             }
-            if(spec==null)return new BaseSpec(detectedBuild); // Old packs inherit the fingerprint-verified imported ROM.
+            if(spec==null){
+                if(!BUILD_US10.equals(detectedBuild)&&!BUILD_US11.equals(detectedBuild))
+                    throw new IOException("No hay una ROM base US 1.0/US 1.1 verificada para inferir el origen del ZIP.");
+                return new BaseSpec(detectedBuild); // Old packs inherit the fingerprint-verified imported ROM.
+            }
             if(spec.getSize()>64*1024)throw new IOException("rom-base.json supera 64 KiB.");
             String text;try(InputStream in=z.getInputStream(spec)){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(b.size()+n>64*1024)throw new IOException("rom-base.json supera 64 KiB.");b.write(buf,0,n);}text=new String(b.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);}
             JSONObject j;try{j=new JSONObject(text);}catch(org.json.JSONException ex){throw new IOException("rom-base.json no contiene JSON válido.",ex);}
@@ -474,11 +550,11 @@ final class LegacyModManager {
             String build=j.optString("baseRomBuild","");
             if(BUILD_US10.equals(build)){
                 if(!REQUIRED_US10_SHA1.equalsIgnoreCase(j.optString("baseRomSha1","")))throw new IOException("La base US 1.0 requiere el SHA-1 oficial exacto en baseRomSha1.");
-                return new BaseSpec(BUILD_US10);
+                return new BaseSpec(BUILD_US10,true);
             }
             if(BUILD_US11.equals(build)){
                 if(!REQUIRED_US11_SHA256.equalsIgnoreCase(j.optString("baseRomSha256","")))throw new IOException("La base US 1.1 requiere el SHA-256 oficial exacto en baseRomSha256.");
-                return new BaseSpec(BUILD_US11);
+                return new BaseSpec(BUILD_US11,true);
             }
             throw new IOException("baseRomBuild no admitido. Usa us.v77 (US 1.0) o us.v80 (US 1.1); PAL/Japón requieren adaptadores separados.");
         }
@@ -492,6 +568,7 @@ final class LegacyModManager {
         return null;
     }
     private static String baseLabel(String build){return BUILD_US10.equals(build)?"Diddy Kong Racing US 1.0 (us.v77)":"Diddy Kong Racing US 1.1 (us.v80)";}
+    private static String romBuildShort(String build){return BUILD_US10.equals(build)?"US 1.0":"US 1.1";}
 
     private static List<File> extractXdeltaChain(File zip,File tempDir,List<File> cleanup,String selectedPatchEntry)throws IOException{
         try(ZipFile z=new ZipFile(zip)){

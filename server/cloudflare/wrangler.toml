@@ -1,0 +1,21 @@
+# Golden Balloon — despliegue gratuito en Cloudflare Workers (V4.9)
+# 1) npm install -g wrangler   (o: npx wrangler ...)
+# 2) wrangler login
+# 3) wrangler deploy           (desde esta carpeta)
+# La URL resultante (https://goldenballoon-signaling.<tu-subdominio>.workers.dev)
+# es la que debe compilarse en la app como GB_SIGNALING_URL.
+name = "goldenballoon-signaling"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[durable_objects]
+bindings = [{ name = "SIGNALING", class_name = "SignalingRoom" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SignalingRoom"]
+
+# Opcional: relays personalizados (formato REGIÓN@host, separados por comas)
+# [vars]
+# GB_RELAY_HOSTS = "BR@relay1.example.com,US@relay2.example.com"
+# GB_RELAY_PORT = "27312"

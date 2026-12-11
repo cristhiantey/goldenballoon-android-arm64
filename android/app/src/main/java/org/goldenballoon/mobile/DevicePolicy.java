@@ -18,10 +18,14 @@ final class DevicePolicy {
   return 20;
  }
  static float scale(int tier,int width,int height){
-  double budget=tier==2?450000:tier==1?900000:2100000;
-  float maximum=tier==2?.5f:tier==1?.75f:1f;
+  // Tier 3 = "Gráficos para gama baja": real low-end (32-bit, 2 GB RAM,
+  // weak GPU). ~200k pixels of surface (about 480x360 or less) and a hard
+  // 0.35 ceiling: visibly pixelated, minimum fill-rate and memory.
+  double budget=tier>=3?200000:tier==2?450000:tier==1?900000:2100000;
+  float maximum=tier>=3?.35f:tier==2?.5f:tier==1?.75f:1f;
+  float minimum=tier>=3?.25f:.5f;
   if(width<=0||height<=0)return maximum;
-  return Math.max(.5f,Math.min(maximum,(float)Math.sqrt(budget/((double)width*height))));
+  return Math.max(minimum,Math.min(maximum,(float)Math.sqrt(budget/((double)width*height))));
  }
  static long cpuKhz(){
   long max=0;

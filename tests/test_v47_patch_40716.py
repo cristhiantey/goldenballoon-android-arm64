@@ -7,8 +7,8 @@ def test_version_contract_and_store_ui_removal():
     ui=read('android/app/src/main/java/org/goldenballoon/mobile/GameSettings.java')
     store=read('android/app/src/main/java/org/goldenballoon/mobile/ModStoreClient.java')
     assert 'GB_VERSION_CODE:-40736' in build and 'GB_VERSION_NAME:-V4.7.1' in build
-    assert "os.environ.get('GB_VERSION_CODE','40800')" in pack
-    assert "os.environ.get('GB_VERSION_NAME','V4.8')" in pack
+    assert "os.environ.get('GB_VERSION_CODE','40900')" in pack
+    assert "os.environ.get('GB_VERSION_NAME','V4.9')" in pack
     assert 'buildModStorePanel(' not in ui and 'refreshModStore()' not in ui
     assert 'Tienda de mods DKR-R' not in ui
     assert 'trustedDownloadUrl' in store and 'SHA-256 no coincide' in store

@@ -54,8 +54,8 @@ def test_patch35_build_identity_advances_without_changing_public_identity():
     manifest = read("android/app/src/main/AndroidManifest.xml")
     assert 'GB_VERSION_CODE="${GB_VERSION_CODE:-40736}"' in build
     assert "GB_VERSION_CODE <= 40735" in build
-    assert "os.environ.get('GB_VERSION_CODE','40800')" in package
-    assert "int(version_code) <= 40799" in package
+    assert "os.environ.get('GB_VERSION_CODE','40900')" in package
+    assert "int(version_code) <= 40899" in package
     assert "V4.7.1" in build and "org.goldenballoon.mobile" in package
     assert 'android:label="Golden Balloon"' in manifest
 

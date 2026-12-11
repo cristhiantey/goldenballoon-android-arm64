@@ -28,8 +28,8 @@ require('JUGAR CONTRA CPU' in menu and 'MULTIJUGADOR LOCAL' in menu, 'se perdió
 
 # Native multiplayer is opt-in: title must remain retail-like until enabled from Gold UI.
 bridge=read('platform/android/android_bridge.c')
-require('multiplayer_menu_enabled = 0' in bridge and 'nativeMultiplayerConfig' in bridge, 'falta master switch nativo por defecto OFF')
-require('multiplayerEnabled",false' in activity and 'nativeMultiplayerConfig' in activity, 'preferencia master no llega al motor')
+require('multiplayer_menu_enabled = 1' in bridge and 'nativeMultiplayerConfig' in bridge, 'falta master switch nativo por defecto ON (V4.9: el menú nace visible)')
+require('nativeMultiplayerConfig(prefs.flag("multiplayerEnabled", true))' in activity, 'el menú nativo debe seguir a las opciones: activado por defecto, oculto si el jugador lo desactiva (parche V4.9)')
 require('Habilitar menú multijugador nativo' in settings, 'falta switch master en la pestaña Multijugador')
 require('gb_v4_title_sync_multiplayer_visibility' in menu and 'gTitleMenuStrings[2] = enabled ? "MULTIJUGADOR" : NULL' in menu, 'título no oculta/muestra MULTIJUGADOR dinámicamente')
 require('lastOption = mdkr_android_multiplayer_menu_enabled() ? 2 : 1' in menu, 'cursor del título aún alcanza la opción oculta')
@@ -120,7 +120,7 @@ require('hudElementScale' in touch and 'hudElementOpacity' in touch, 'faltan tam
 require('Guardado rápido' in settings and (ROOT/'android/app/src/main/java/org/goldenballoon/mobile/SaveDataManager.java').exists(), 'falta guardado rápido/save data')
 require('releaseCanBeNew' in policy and 'pendingReleaseId' in updater, 'Update no detecta nuevas Releases por identidad')
 require('GB_VERSION_CODE' in package_sdk and 'GB_SIGNING_KEYSTORE' in package_sdk, 'empaquetado de actualización no exige versionCode/firma estables')
-require('40601' in read('tools/android/build_v46.sh') and "os.environ.get('GB_VERSION_CODE','40800')" in package_sdk and "os.environ.get('GB_VERSION_NAME','V4.8')" in package_sdk, 'las ramas V4.6/V4.8 no conservan códigos de versión incrementales')
+require('40601' in read('tools/android/build_v46.sh') and "os.environ.get('GB_VERSION_CODE','40900')" in package_sdk and "os.environ.get('GB_VERSION_NAME','V4.9')" in package_sdk, 'las ramas V4.6/V4.9 no conservan códigos de versión incrementales')
 require('AUTO · Global / todas las regiones' in settings and 'p2pRegion' in settings, 'falta preferencia de relay global/automática')
 
 with tempfile.TemporaryDirectory() as td:

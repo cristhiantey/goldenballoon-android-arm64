@@ -62,6 +62,7 @@ final class ModStoreClient {
         final JSONObject raw;
         final JSONObject release;
         final String id, title, author, summary, category, requirements, version, extension;
+        final int downloads;
         final String coverImageUrl;
         final List<String> galleryImageUrls;
         Item(JSONObject row) {
@@ -71,6 +72,7 @@ final class ModStoreClient {
             author = clean(row.optString("author", "Comunidad"), 100);
             summary = clean(row.optString("summary", "Sin descripción publicada."), 1600);
             category = clean(row.optString("category", ""), 32).toLowerCase(Locale.ROOT);
+            downloads = Math.max(0, row.optInt("downloadCount", 0));
             release = chooseRelease(row);
             requirements = buildRequirements(row, release);
             version = clean(release == null ? row.optString("version", "") : release.optString("version", row.optString("version", "")), 80);

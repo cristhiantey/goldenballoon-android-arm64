@@ -108,7 +108,7 @@ static _Atomic int room_graphics_result = MDKR_VIDEO_RUNTIME_UNAVAILABLE;
 static _Atomic int apply_result = MDKR_VIDEO_RUNTIME_UNAVAILABLE;
 static _Atomic int automatic_fit = 1;
 static _Atomic int local_viewports = 1;
-static _Atomic int multiplayer_menu_enabled = 0;
+static _Atomic int multiplayer_menu_enabled = 1; /* V4.9: visible por defecto; antes nacía oculto y solo un ajuste de la interfaz Java lo activaba. */
 static _Atomic int pending_local_bosses = -1;
 /* 0=no request, 1=enable, 2=disable. A single guarded desired-state array
  * prevents a fast on/off/on sequence from splitting across two atomic masks. */

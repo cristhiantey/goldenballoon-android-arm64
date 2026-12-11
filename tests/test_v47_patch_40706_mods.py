@@ -20,5 +20,5 @@ assert 'normalizeWrappedNativePack' in manager and 'rejectRomPatchArchive' in ma
 assert 'mdkr_android_native_match_online_active()' in bridge
 assert 'if (mdkr_android_native_match_online_active()) return;' in bridge
 assert "GB_VERSION_CODE:-40736" in read("tools/android/build_v47.sh")
-assert "'40800'" in read("tools/android/package_sdk.py") and "'V4.8'" in read("tools/android/package_sdk.py")
+assert "'40900'" in read("tools/android/package_sdk.py") and "'V4.9'" in read("tools/android/package_sdk.py")
 print("PASS: V4.7 patch 40706 mod/textures import and local-online gating contracts; current code 40736")

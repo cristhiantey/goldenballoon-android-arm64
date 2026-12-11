@@ -65,8 +65,8 @@ def test_release_identity_and_versioncode_advance_without_changing_package_or_vi
     assert '"crash-exception-latest.txt"' in launcher
     assert 'GB_VERSION_CODE="${GB_VERSION_CODE:-40736}"' in build
     assert 'GB_VERSION_CODE <= 40735' in build
-    assert "os.environ.get('GB_VERSION_CODE','40800')" in packager
-    assert "int(version_code) <= 40799" in packager
+    assert "os.environ.get('GB_VERSION_CODE','40900')" in packager
+    assert "int(version_code) <= 40899" in packager
     assert 'GB_VERSION_NAME="${GB_VERSION_NAME:-V4.7.1}"' in build
     assert "root.set('package','org.goldenballoon.mobile')" in packager
     assert "ROM-aware XDelta" in cmake and "VERSION_us_v77" in cmake

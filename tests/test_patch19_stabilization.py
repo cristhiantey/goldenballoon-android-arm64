@@ -58,4 +58,4 @@ def test_patch21_uses_incremented_android_version_code_without_claiming_new_disp
     packaging = read("tools/android/package_sdk.py")
     assert 'GB_VERSION_CODE="${GB_VERSION_CODE:-40736}"' in build
     assert "GB_VERSION_CODE must be numeric and greater than 40735" in build
-    assert "version_name=os.environ.get('GB_VERSION_NAME','V4.8')" in packaging and "40799" in packaging
+    assert "version_name=os.environ.get('GB_VERSION_NAME','V4.9')" in packaging and "40899" in packaging

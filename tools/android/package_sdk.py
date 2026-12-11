@@ -52,13 +52,13 @@ def build_sdk(sdk, jobs=2, release=False, native_dir=None, abis=None):
     ns='http://schemas.android.com/apk/res/android';ET.register_namespace('android',ns)
     manifest=ET.parse(app/'AndroidManifest.xml');root=manifest.getroot()
     root.set('package','org.goldenballoon.mobile')
-    version_code=os.environ.get('GB_VERSION_CODE','40800')
-    version_name=os.environ.get('GB_VERSION_NAME','V4.8')
-    if not version_code.isdigit() or int(version_code) <= 40799:
-        raise RuntimeError('V4.8 GB_VERSION_CODE must be numeric and greater than 40799; keep GB_VERSION_NAME=V4.8.')
+    version_code=os.environ.get('GB_VERSION_CODE','40900')
+    version_name=os.environ.get('GB_VERSION_NAME','V4.9')
+    if not version_code.isdigit() or int(version_code) <= 40899:
+        raise RuntimeError('V4.9 GB_VERSION_CODE must be numeric and greater than 40899; keep GB_VERSION_NAME=V4.9.')
     root.set('{'+ns+'}versionCode',version_code);root.set('{'+ns+'}versionName',version_name)
     application=root.find('application')
-    application.set('{'+ns+'}label','Golden Balloon V4.8')
+    application.set('{'+ns+'}label','Golden Balloon V4.9')
     application.set('{'+ns+'}largeHeap','true')
     application.set('{'+ns+'}debuggable','false' if release else 'true')
     application.set('{'+ns+'}extractNativeLibs','false')

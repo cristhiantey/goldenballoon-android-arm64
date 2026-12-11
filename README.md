@@ -10,17 +10,24 @@ Microsoft. Lee **`DISCLAIMER.md`** antes de usarlo.
 > necesitas tu propia copia legal del juego, que la app lee en tu dispositivo.
 > La comprobación `tools/check_no_rom.sh` garantiza que el árbol está limpio.
 
-## Versión actual: V4.8
+## Versión actual: V4.9
 
-> **Nota de cambios V4.8:** corrección del multijugador online
-> (emparejamiento, cola multi-sala del servidor, fase de conexión en el menú
-> nativo), corrección de 5 errores que impedían compilar la capa Java y
-> nueva firma permanente del proyecto. El detalle completo, con la
-> verificación realizada, está en **`CHANGELOG_V4_8.md`**.
+> **Nota de cambios V4.9:** el menú MULTIJUGADOR nativo ahora aparece
+> siempre (antes nacía oculto tras un ajuste de la interfaz y no se veía
+> ninguna opción de partida), la configuración de red desaparece de los
+> ajustes de Android porque todo es automático dentro del juego, arreglo
+> de Wi-Fi Direct (grupo anterior) y de Bluetooth (descubrimiento de
+> teléfonos cercanos), y servidor de matchmaking para Cloudflare Workers
+> gratuito y sin arranque en frío. El detalle completo está en
+> **`CHANGELOG_V4_9.md`**.
 
-- Multijugador online corregido: emparejamiento rápido desde el menú nativo
-  del motor, con fase de conexión al servidor, medición de relays y cola
-  multi-sala en el servidor de señalización.
+- **Mods unificados**: tienda integrada, un solo botón «Instalar mod» que
+  detecta el tipo (pack, texturas, pista o parche Legacy), biblioteca de
+  ROMs e instalación en segundo plano.
+- **Modo gama baja**: perfil de gráficos mínimo para teléfonos sencillos.
+- Multijugador: menú siempre visible y correcciones de Wi-Fi Direct y
+  Bluetooth. **El online por internet sigue en desarrollo** y necesita el
+  servidor de señalización desplegado.
 - Base PATCH36: validación de ROMs modificadas por XDelta con localización
   dinámica de la LUT, doble motor US 1.0 (`us.v77`) / US 1.1 (`us.v80`).
 - Cambios completos, verificación y créditos: **`CHANGELOG_V4_8.md`**.
@@ -74,9 +81,9 @@ en `NOTICE.md`.
 - **Autor y mantenedor:** Cristhiantey ([@cristhiantey](https://github.com/cristhiantey)), autor del proyecto Golden Balloon.
 - **Descompilación base:** comunidad de Diddy Kong Racing (DavidSM64 y
   contribuidores).
-- **V4.8:** corrección de errores y del multijugador realizada por el autor
-  con asistencia de inteligencia artificial (Muse, de Meta) para la
-  auditoría y la corrección de código — ver `CHANGELOG_V4_8.md`.
+- **V4.8/V4.9:** corrección de errores y del multijugador realizada por el
+  autor con asistencia de inteligencia artificial (Muse, de Meta) para la
+  auditoría y la corrección de código — ver `CHANGELOG_V4_9.md`.
 
 Se invita a la comunidad a crear sus propias versiones y mejoras a partir de
 este código, respetando `DISCLAIMER.md` y sin distribuir nunca la ROM ni

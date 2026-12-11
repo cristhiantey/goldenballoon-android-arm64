@@ -8,6 +8,7 @@ import android.provider.OpenableColumns;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -78,7 +79,41 @@ final class ContentPackManager {
         if (!dkrMapFile && !zipFile) {
             throw new IOException("Formato no compatible. Importa un ZIP con pack.ini, texturas Rice / GLideN64 o una pista DKR-R .dkrmap. Los parches Xdelta/BPS/IPS no son paquetes instalables.");
         }
-        String safeName = displayName.replaceAll("[^A-Za-z0-9._-]", "_");
+        File root = directory(context);
+        if (!root.isDirectory() && !root.mkdirs() && !root.isDirectory()) {
+            throw new IOException("No se pudo crear la carpeta privada mods/.");
+        }
+        File temporary = new File(root, ".gb-import-" + Long.toHexString(System.nanoTime()) + ".part");
+        try {
+            try (InputStream input = resolver.openInputStream(uri);
+                 FileOutputStream output = new FileOutputStream(temporary)) {
+                if (input == null) throw new IOException("No se pudo leer el archivo seleccionado.");
+                copyWithSpaceGuard(input, output, root, "copiar el paquete", progress, declaredSourceBytes);
+                output.flush();
+                output.getFD().sync();
+            }
+            return installStaged(context, temporary, displayName, progress);
+        } finally {
+            deleteIfPresent(temporary);
+        }
+    }
+
+    /**
+     * Install a package that is already staged as a local file (store
+     * download, scanned mods folder, universal installer). The staged file
+     * is consumed: moved into mods/ on success, deleted on failure. Native
+     * packs, texture packs and DKR-R tracks are classified by content, so
+     * the caller never has to know which kind it picked.
+     */
+    static File installStaged(Context context, File temporary, String displayName,
+                              ProgressListener progress) throws IOException {
+        if (temporary == null || !temporary.isFile()) {
+            throw new IOException("No se encontró el archivo del paquete.");
+        }
+        String name = displayName == null || displayName.isEmpty() ? temporary.getName() : displayName;
+        String lowerName = name.toLowerCase(Locale.ROOT);
+        boolean dkrMapFile = lowerName.endsWith(".dkrmap");
+        String safeName = name.replaceAll("[^A-Za-z0-9._-]", "_");
         while (safeName.startsWith(".")) safeName = safeName.substring(1);
         if (safeName.isEmpty() || safeName.equalsIgnoreCase(dkrMapFile ? ".dkrmap" : ".zip")) safeName = dkrMapFile ? "GoldenBalloon-Track.dkrmap" : "GoldenBalloon-Pack.zip";
         String requiredSuffix = dkrMapFile ? ".dkrmap" : ".zip";
@@ -88,18 +123,9 @@ final class ContentPackManager {
         if (!root.isDirectory() && !root.mkdirs() && !root.isDirectory()) {
             throw new IOException("No se pudo crear la carpeta privada mods/.");
         }
-        File temporary = new File(root, ".gb-import-" + Long.toHexString(System.nanoTime()) + ".part");
         File normalized = null;
         File packageToInstall = temporary;
         try {
-            try (InputStream input = resolver.openInputStream(uri);
-                 FileOutputStream output = new FileOutputStream(temporary)) {
-                if (input == null) throw new IOException("No se pudo leer el archivo seleccionado.");
-                copyWithSpaceGuard(input, output, root, "copiar el paquete", progress, declaredSourceBytes);
-                output.flush();
-                output.getFD().sync();
-            }
-
             rejectRomPatchArchive(temporary);
             reportProgress(progress, "Verificando CRC de los recursos ZIP", 0L, declaredExpandedSize(temporary));
             verifyArchiveEntryCrcs(temporary, progress);
@@ -164,6 +190,47 @@ final class ContentPackManager {
 
     private static int classifyZipStrict(File file) throws IOException {
         return inspect(file).kinds;
+    }
+
+    /** True when the file starts with the VCDIFF (xdelta3) magic bytes. */
+    static boolean hasVcdiffMagic(File file) {
+        if (file == null || !file.isFile()) return false;
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] magic = new byte[4];
+            int read = 0;
+            while (read < magic.length) {
+                int n = in.read(magic, read, magic.length - read);
+                if (n < 0) return false;
+                read += n;
+            }
+            return (magic[0] & 0xff) == 0xd6 && (magic[1] & 0xff) == 0xc3
+                    && (magic[2] & 0xff) == 0xc4 && magic[3] == 0;
+        } catch (IOException ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Content sniff for the universal installer: true when this file is a
+     * ROM patch (raw VCDIFF, or a ZIP carrying an xdelta/BPS/IPS/UPS patch)
+     * and therefore belongs to the Legacy route instead of native packs.
+     * Classification is by content, never by the picked file name.
+     */
+    static boolean looksLikeRomPatch(File file) {
+        if (file == null || !file.isFile()) return false;
+        if (hasVcdiffMagic(file)) return true;
+        try (ZipFile zip = new ZipFile(file)) {
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            int count = 0;
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (++count > MAX_ARCHIVE_ENTRIES) return false;
+                if (!entry.isDirectory() && isRomPatchName(entry.getName())) return true;
+            }
+        } catch (IOException ignored) {
+            return false;
+        }
+        return false;
     }
 
     /** A source-backed compatibility report used by the Mods / Textures UI. */

@@ -89,8 +89,8 @@ def test_audio_limiter_true_bypass_and_identity_are_preserved():
     assert 'if (!enabled) { gain = 1.0f; return; }' in audio
     assert 'bypassAfterLimiterOriginal' in test and 'sizeof bypassAfterLimiter' in test
     assert 'GB_VERSION_CODE="${GB_VERSION_CODE:-40736}"' in build
-    assert "os.environ.get('GB_VERSION_CODE','40800')" in packaging
-    assert "os.environ.get('GB_VERSION_NAME','V4.8')" in packaging
+    assert "os.environ.get('GB_VERSION_CODE','40900')" in packaging
+    assert "os.environ.get('GB_VERSION_NAME','V4.9')" in packaging
     assert 'org.goldenballoon.mobile' in activity
 
 

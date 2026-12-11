@@ -34,6 +34,6 @@ free = menu.split("void charselect_free(void)", 1)[1].split("/**", 1)[0]
 assert free.index("wizpig_visual_select_end()") < free.index("menu_assetgroup_free(gCharSelectObjectIndices)")
 assert "org.goldenballoon.mobile" in packager
 assert "GB_VERSION_CODE:-40736" in build and "GB_VERSION_CODE <= 40735" in build
-assert "GB_VERSION_CODE','40800'" in packager and "GB_VERSION_NAME','V4.8'" in packager
+assert "GB_VERSION_CODE','40900'" in packager and "GB_VERSION_NAME','V4.9'" in packager
 assert "versionCode=40707" in notes and "versionName=V4.7" in notes
 print("PASS: V4.7 patch 40707 historical Rocket FX lifecycle; active metadata 40715, buffer bounds, selector lifetime, and Android metadata contracts")

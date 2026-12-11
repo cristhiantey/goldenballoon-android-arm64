@@ -42,6 +42,6 @@ def test_patch23_release_code_is_monotonic_and_keeps_visible_version():
     packager = read("tools/android/package_sdk.py")
     assert 'GB_VERSION_CODE="${GB_VERSION_CODE:-40736}"' in build
     assert "GB_VERSION_CODE <= 40735" in build
-    assert "os.environ.get('GB_VERSION_CODE','40800')" in packager
-    assert "int(version_code) <= 40799" in packager
-    assert "os.environ.get('GB_VERSION_NAME','V4.8')" in packager
+    assert "os.environ.get('GB_VERSION_CODE','40900')" in packager
+    assert "int(version_code) <= 40899" in packager
+    assert "os.environ.get('GB_VERSION_NAME','V4.9')" in packager

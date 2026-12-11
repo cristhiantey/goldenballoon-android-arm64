@@ -2,8 +2,11 @@ package org.goldenballoon.mobile;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.*;
 final class MobileUi {
     static final int DEFAULT_BACK = 0xff111827;
@@ -79,7 +82,48 @@ final class MobileUi {
         b.setTextSize(15); b.setMinHeight(dp(box.getContext(),48)); b.setStateListAnimator(null);
         b.setPadding(dp(box.getContext(),14),0,dp(box.getContext(),14),0);
         b.setBackground(rounded(ACCENT)); b.setOnClickListener(v -> action.run()); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(box.getContext(),4);lp.bottomMargin=dp(box.getContext(),4);
-        box.addView(b,lp);GoldUi.style(b,false);return b;
+        box.addView(b,lp);GoldUi.style(b,false);pressable(b);return b;
+    }
+
+    /**
+     * Tactile press feedback for every tappable surface: the view dips while
+     * the finger is down and springs back on release. The touch is never
+     * consumed, so click handling and the ripple keep working as before.
+     * Views that manage their own scale (the selected settings tab) opt out
+     * by tagging themselves with {@link #NO_PRESS_SCALE}.
+     */
+    static final String NO_PRESS_SCALE = "gb-no-press-scale";
+    static void pressable(final View v) {
+        if (v == null) return;
+        v.setOnTouchListener((view, event) -> {
+            if (!view.isEnabled() || NO_PRESS_SCALE.equals(view.getTag())) return false;
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    view.animate().cancel();
+                    view.animate().scaleX(0.965f).scaleY(0.965f).setDuration(90)
+                            .setInterpolator(new DecelerateInterpolator()).start();
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    view.animate().cancel();
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(190)
+                            .setInterpolator(new OvershootInterpolator(1.7f)).start();
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
+    }
+
+    /** Staggered card entrance: fade + gentle rise, capped so long lists stay snappy. */
+    static void enter(View v, int index) {
+        if (v == null) return;
+        v.setAlpha(0f);
+        v.setTranslationY(dp(v.getContext(), 14));
+        v.animate().alpha(1f).translationY(0f)
+                .setStartDelay(Math.min(index, 8) * 36L)
+                .setDuration(240).setInterpolator(new DecelerateInterpolator()).start();
     }
 
     static GradientDrawable panel(Context c,int color) {

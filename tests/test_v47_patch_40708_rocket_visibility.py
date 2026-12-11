@@ -38,6 +38,6 @@ assert 'lower.endsWith(".xdelta")' in manager and "necesita la ROM base exacta" 
 assert "pack.ini" in settings and "normalizeWrappedNativePack" in manager
 # The visible release identity remains V4.7 with increased maintenance code.
 assert 'GB_VERSION_CODE:-40736' in build and 'GB_VERSION_CODE <= 40735' in build
-assert "GB_VERSION_CODE','40800'" in packager and "GB_VERSION_NAME','V4.8'" in packager
+assert "GB_VERSION_CODE','40900'" in packager and "GB_VERSION_NAME','V4.9'" in packager
 assert "`versionCode` es `40708`" in notes and "versionName=V4.7" in notes
 print("PASS: 40708 Wizpig rocket visibility, adaptive FX scaling, retry recovery, and safe launcher pack normalization contracts")

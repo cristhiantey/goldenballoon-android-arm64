@@ -11,7 +11,7 @@ activity=read("android/app/src/main/java/org/goldenballoon/mobile/GameActivity.j
 launcher=read("android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java")
 notes=read("V4_7_PATCH_40704_NOTES.md")
 assert "versionCode=40704" in notes and "versionName=V4.7" in notes
-assert "GB_VERSION_CODE','40800'" in packager and "GB_VERSION_NAME','V4.8'" in packager
+assert "GB_VERSION_CODE','40900'" in packager and "GB_VERSION_NAME','V4.9'" in packager
 assert 'GB_VERSION_CODE:-40736' in build and 'GB_VERSION_CODE <= 40735' in build
 assert "(void) startTimer;" in rocket
 assert "speed < 0.5f || gRaceStartTimer == 100" in objects

@@ -26,8 +26,8 @@ def test_apk_build_and_verifier_include_both_engine_profiles_for_each_abi():
     assert "native/'libmain.so'" in package and "native/'libmain_us10.so'" in package
     assert "('libmain.so','libmain_us10.so','libSDL2.so','libc++_shared.so')" in verify
     assert "GB_VERSION_CODE:-40736" in wrapper
-    assert "GB_VERSION_CODE','40800'" in package
-    assert "GB_VERSION_NAME','V4.8'" in package
+    assert "GB_VERSION_CODE','40900'" in package
+    assert "GB_VERSION_NAME','V4.9'" in package
 
 
 def test_validated_native_build_identity_reaches_launcher_without_guessing():

@@ -57,7 +57,11 @@ final class InternetRoomApi {
                 return request(root, "GET", "/health", null, 4500, 6500, false, null);
             } catch (IOException ex) {
                 last = ex;
-                if (ex instanceof HttpStatusException && ((HttpStatusException)ex).status >= 400 && ((HttpStatusException)ex).status < 500) throw ex;
+                // Parche V4.9: un 404/405 ya no aborta al instante. Ese era el
+                // «se cancela de inmediato»: la URL por defecto devuelve 404
+                // (despliegue ausente o antiguo) y la búsqueda moría en ~1 s.
+                // Ahora se reintenta durante toda la ventana de despertar, por
+                // si el servicio está desplegándose o despertando.
                 long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
                 if (remaining <= 0) break;
                 long delay = Math.min(delays[Math.min(attempt - 1, delays.length - 1)], remaining);

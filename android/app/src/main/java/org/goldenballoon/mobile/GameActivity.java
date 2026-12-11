@@ -19,6 +19,8 @@ public final class GameActivity extends SDLActivity {
     private static final int IMPORT_SAVE_DATA = 14;
     private static final int IMPORT_CONTENT_PACK = 15;
     private static final int IMPORT_LEGACY_PATCH = 16;
+    private static final int IMPORT_ANY_MOD = 17;
+    private static final int SCAN_MODS_FOLDER = 18;
     static native void nativeSetModifiedRomAllowed(boolean allowed);
     static native void nativeTouch(int buttons, int x, int y);
     static native String nativeSettings();
@@ -113,6 +115,14 @@ public final class GameActivity extends SDLActivity {
     private NativeQuickMatchService nativeQuickMatchService;
     private volatile boolean menu, foreground, editing;
     private GameSettings activeSettings;
+    // Background install overlay: progress pill + apply prompt over the game,
+    // so downloads/installs keep running while the player leaves settings.
+    private LinearLayout installPill, applyBar;
+    private TextView installPillName, installPillStage, applyBarText;
+    private ProgressBar installPillProgress;
+    private String installTitle="Mod";
+    private boolean installRunning, applyPromptPending;
+    private String applyPromptMessage="";
     private long sampleTime, sampleFrames;
     private TextView playerBadge;
     private volatile String localRoomStatus="Sin sala. Crea o busca una sala en Multijugador.";
@@ -152,7 +162,7 @@ public final class GameActivity extends SDLActivity {
         // engine defaults and the player's video.ini remain editable.
         nativeBootGles(getIntent().getIntExtra("glesMinor",0),getIntent().getIntExtra("glesDepth",16));
         updatePerformance(true);
-        nativeBootTier(getIntent().getIntExtra("compatTier",0));
+        nativeBootTier(Math.min(2,getIntent().getIntExtra("compatTier",0)));
         java.io.File patchedRom = LegacyModManager.activeRom(this);
         if (selectedRomBuild == null) {
             selectedRomBuild = LegacyModManager.selectedRomBuild(this);
@@ -201,7 +211,7 @@ public final class GameActivity extends SDLActivity {
             nativeSetRacerForm(2, migratedWizpigForm);
             nativeSetRacerForm(3, Math.max(0, Math.min(1, prefs.number("racerForm_TERRY", 0))));
         }
-        nativeMultiplayerConfig(prefs.flag("multiplayerEnabled",false));
+        nativeMultiplayerConfig(prefs.flag("multiplayerEnabled", true)); // Parche V4.9: el menú nativo sigue a las opciones (activado por defecto; desactivado en Ajustes = desaparece del motor)
         // An Internet room is session-scoped: never reconnect to a stale room after
         // process restart. The user must create/join/match again from the P2P screen.
         // Keep the last relay metadata for diagnostics, but turn off the live session.
@@ -309,7 +319,7 @@ public final class GameActivity extends SDLActivity {
     void applyMobile() {
         if (prefs == null || mBrokenLibraries) return;
         nativeAutoFit(automaticProfile()||prefs.flag("autoFit",true));
-        nativeMultiplayerConfig(prefs.flag("multiplayerEnabled",false));
+        nativeMultiplayerConfig(prefs.flag("multiplayerEnabled", true)); // Parche V4.9: el menú nativo sigue a las opciones (activado por defecto; desactivado en Ajustes = desaparece del motor)
         // Keep Internet P2P separate from local Wi-Fi Direct/Bluetooth. The native
         // AemuPostoffice client is active only after a room/match explicitly sets
         // onlineEnabled; applying unrelated settings must not disconnect that room.
@@ -394,6 +404,8 @@ public final class GameActivity extends SDLActivity {
         });
         activeSettings = new GameSettings(this,prefs,() -> {
             menu=false;activeSettings=null;++blurGeneration;
+            if(applyPromptPending)showApplyBar(applyPromptMessage);
+            else if(installRunning)reportInstallProgress("Instalando en segundo plano…",0,0);
             if(blurred!=null) {mLayout.removeView(blurred);blurred.setImageDrawable(null);blurred=null;}
             applyMobile();
         });
@@ -412,7 +424,7 @@ public final class GameActivity extends SDLActivity {
         prefs.put("p2pRoomToken", token==null?"":token); prefs.put("p2pRoomRole", role==null?"guest":role);
         prefs.put("p2pRelayHost", relayHost); prefs.put("p2pRelayPort", Math.max(1,Math.min(65535,relayPort)));
         prefs.put("p2pPlayerCount", Math.max(2,Math.min(4,maxPlayers))); prefs.put("multiplayerEnabled", true);
-        nativeMultiplayerConfig(true);
+        nativeMultiplayerConfig(prefs.flag("multiplayerEnabled", true)); // Parche V4.9: visibilidad según las opciones
         nativeOnlineConfig(true, prefs.data.optString("onlineName","Jugador"), relayHost, prefs.data.optString("p2pRegion","AUTO"), Math.max(1,Math.min(65535,relayPort)));
         nativeOnlineExpectedPlayers(Math.max(2,Math.min(4,maxPlayers)));
         boolean ok=nativeOnlineRoomCode(clean);
@@ -577,6 +589,431 @@ public final class GameActivity extends SDLActivity {
         try { startActivityForResult(i,IMPORT_LEGACY_PATCH); }
         catch(android.content.ActivityNotFoundException ex) { Toast.makeText(this,"No hay un selector de archivos disponible.",Toast.LENGTH_LONG).show(); }
     }
+    /**
+     * One-button universal mod installer: the player picks any file and the
+     * engine routes it by content — native pack, texture pack or DKR-R
+     * track to the content manager, ROM patch (xdelta/VCDIFF, raw or inside
+     * a ZIP) to Legacy. No need to know which kind of mod it is.
+     */
+    void installAnyMod(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+        try { startActivityForResult(i,IMPORT_ANY_MOD); }
+        catch(android.content.ActivityNotFoundException ex) { Toast.makeText(this,"No hay un selector de archivos disponible.",Toast.LENGTH_LONG).show(); }
+    }
+
+    /** Folder picker for the mods-folder scan; results land in GameSettings. */
+    void scanModsFolder(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        try { startActivityForResult(i,SCAN_MODS_FOLDER); }
+        catch(android.content.ActivityNotFoundException ex) { Toast.makeText(this,"No hay un selector de carpetas disponible.",Toast.LENGTH_LONG).show(); }
+    }
+
+    /** Player-visible mods folder (Android/data/<app>/files/mods) for drop-in files. */
+    File externalModsDir(){
+        File dir=getExternalFilesDir("mods");
+        if(dir!=null && !dir.isDirectory()) dir.mkdirs();
+        return dir;
+    }
+
+    static final class ScannedMod {
+        final String name; final Uri uri; final File file; final long size;
+        ScannedMod(String name,Uri uri,long size){this.name=name;this.uri=uri;this.file=null;this.size=size;}
+        ScannedMod(File file){this.name=file.getName();this.uri=null;this.file=file;this.size=file.length();}
+    }
+
+    private long queryPickedSize(Uri uri){
+        try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.SIZE},null,null,null)){
+            if(c!=null&&c.moveToFirst()){int col=c.getColumnIndex(android.provider.OpenableColumns.SIZE);if(col>=0&&!c.isNull(col))return c.getLong(col);}
+        }catch(RuntimeException ignored){}
+        return -1L;
+    }
+
+    /** Copy a picked document into cache staging; null when it exceeds the cap. */
+    private File copyUriToStaging(Uri uri,long capBytes)throws IOException{
+        File root=new File(getCacheDir(),"mod-import");
+        if(!root.isDirectory()&&!root.mkdirs()&&!root.isDirectory())throw new IOException("No se pudo crear la carpeta temporal de mods.");
+        File out=new File(root,"staged-"+System.nanoTime()+".bin");
+        long total=0;
+        try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream dst=new FileOutputStream(out)){
+            if(in==null)throw new IOException("No se pudo abrir el archivo seleccionado.");
+            byte[] buffer=new byte[64*1024];int n;
+            while((n=in.read(buffer))!=-1){
+                total+=n;
+                if(capBytes>0&&total>capBytes){dst.close();out.delete();return null;}
+                dst.write(buffer,0,n);
+            }
+            dst.flush();dst.getFD().sync();
+        }catch(IOException ex){out.delete();throw ex;}
+        return out;
+    }
+
+    void setInstallTitle(String name){
+        if(name!=null&&!name.trim().isEmpty())installTitle=name.trim();
+        runOnUiThread(()->{
+            if(activeSettings!=null)activeSettings.setFloatingTitle(installTitle);
+            if(installPillName!=null)installPillName.setText(installTitle);
+        });
+    }
+
+    /** Progress for any download/install, wherever the player currently is. */
+    void reportInstallProgress(String stage,long current,long total){
+        runOnUiThread(()->{
+            installRunning=true;
+            if(activeSettings!=null){
+                activeSettings.setFloatingTitle(installTitle);
+                activeSettings.updateContentImportProgress(stage,current,total);
+                if(installPill!=null)installPill.setVisibility(View.GONE);
+                return;
+            }
+            ensureInstallOverlay();
+            installPillName.setText(installTitle);
+            String detail=stage==null?"":stage;
+            if(total>0)detail=detail+" · "+(int)Math.max(0,Math.min(100,(current/(double)total)*100.0))+" %";
+            installPillStage.setText(detail);
+            if(total<=0)installPillProgress.setIndeterminate(true);
+            else{installPillProgress.setIndeterminate(false);
+                installPillProgress.setProgress((int)Math.max(0,Math.min(1000,(current/(double)total)*1000.0)));}
+            if(installPill.getVisibility()!=View.VISIBLE){
+                installPill.setVisibility(View.VISIBLE);
+                installPill.setAlpha(0f);installPill.setTranslationY(-MobileUi.dp(this,46));
+                installPill.animate().cancel();
+                installPill.animate().alpha(1f).translationY(0f).setDuration(260)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.2f)).start();
+            }
+        });
+    }
+
+    /** Terminal state: the bar always closes; success offers restart/apply. */
+    void reportInstallFinished(boolean success,String message){
+        runOnUiThread(()->{
+            installRunning=false;
+            if(activeSettings!=null){
+                activeSettings.finishFloatingBar(success,message);
+                activeSettings.refreshContentPacks();
+                if(success)activeSettings.markContentChangesPending();
+            }
+            if(installPill!=null&&installPill.getVisibility()==View.VISIBLE){
+                installPill.animate().cancel();
+                installPill.animate().alpha(0f).translationY(-MobileUi.dp(this,46)).setDuration(220)
+                    .withEndAction(()->installPill.setVisibility(View.GONE)).start();
+            }
+            if(success){
+                prefs.put("contentRestartPending",true);savePrefs();
+                applyPromptPending=true;applyPromptMessage=message;
+                if(activeSettings==null)showApplyBar(message);
+            }
+        });
+    }
+
+    private void ensureInstallOverlay(){
+        if(installPill!=null)return;
+        FrameLayout decor=(FrameLayout)getWindow().getDecorView();
+        installPill=new LinearLayout(this);installPill.setOrientation(LinearLayout.VERTICAL);
+        installPill.setBackground(GoldUi.surface(this,true));
+        installPill.setElevation(MobileUi.dp(this,10));
+        installPill.setPadding(MobileUi.dp(this,14),MobileUi.dp(this,7),MobileUi.dp(this,14),MobileUi.dp(this,8));
+        installPill.setVisibility(View.GONE);
+        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        installPillName=new TextView(this);installPillName.setText(installTitle);
+        installPillName.setTextColor(0xffffffff);installPillName.setTextSize(12);
+        installPillName.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        installPillName.setSingleLine(true);installPillName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(installPillName,new LinearLayout.LayoutParams(0,-2,1f));
+        installPillStage=new TextView(this);installPillStage.setTextColor(0xffe9d5ff);
+        installPillStage.setTextSize(10);installPillStage.setSingleLine(true);
+        installPillStage.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(installPillStage,new LinearLayout.LayoutParams(-2,-2));
+        installPill.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        installPillProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        installPillProgress.setMax(1000);
+        LinearLayout.LayoutParams progressLp=new LinearLayout.LayoutParams(-1,MobileUi.dp(this,4));
+        progressLp.topMargin=MobileUi.dp(this,5);
+        installPill.addView(installPillProgress,progressLp);
+        FrameLayout.LayoutParams pillLp=new FrameLayout.LayoutParams(
+            Math.min(MobileUi.dp(this,460),getResources().getDisplayMetrics().widthPixels-MobileUi.dp(this,32)),-2,
+            Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        pillLp.topMargin=MobileUi.dp(this,8);
+        decor.addView(installPill,pillLp);
+
+        applyBar=new LinearLayout(this);applyBar.setOrientation(LinearLayout.HORIZONTAL);
+        applyBar.setGravity(Gravity.CENTER_VERTICAL);
+        applyBar.setBackground(GoldUi.surface(this,false));
+        applyBar.setElevation(MobileUi.dp(this,10));
+        applyBar.setPadding(MobileUi.dp(this,14),MobileUi.dp(this,8),MobileUi.dp(this,8),MobileUi.dp(this,8));
+        applyBar.setVisibility(View.GONE);
+        applyBarText=new TextView(this);applyBarText.setTextColor(MobileUi.TEXT);
+        applyBarText.setTextSize(12);applyBarText.setMaxLines(2);
+        applyBarText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        applyBar.addView(applyBarText,new LinearLayout.LayoutParams(0,-2,1f));
+        Button restart=GoldUi.button(applyBar,"↻ Reiniciar y aplicar",true,()->{
+            applyPromptPending=false;hideApplyBar();restartForContentPacks();
+        });
+        restart.setTextSize(12);
+        restart.setLayoutParams(new LinearLayout.LayoutParams(-2,MobileUi.dp(this,42)));
+        Button later=GoldUi.button(applyBar,"Más tarde",false,()->{
+            applyPromptPending=false;hideApplyBar();
+            Toast.makeText(this,"Queda pendiente: pulsa «Reiniciar y aplicar» en Mods cuando quieras cargarlo.",Toast.LENGTH_LONG).show();
+        });
+        later.setTextSize(12);
+        later.setLayoutParams(new LinearLayout.LayoutParams(-2,MobileUi.dp(this,42)));
+        FrameLayout.LayoutParams applyLp=new FrameLayout.LayoutParams(
+            Math.min(MobileUi.dp(this,560),getResources().getDisplayMetrics().widthPixels-MobileUi.dp(this,24)),-2,
+            Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        applyLp.bottomMargin=MobileUi.dp(this,14);
+        decor.addView(applyBar,applyLp);
+    }
+
+    private void showApplyBar(String message){
+        ensureInstallOverlay();
+        applyBarText.setText("✓ "+installTitle+" instalado. Reinicia para cargarlo.");
+        if(applyBar.getVisibility()!=View.VISIBLE){
+            applyBar.setVisibility(View.VISIBLE);
+            applyBar.setAlpha(0f);applyBar.setTranslationY(MobileUi.dp(this,46));
+            applyBar.animate().cancel();
+            applyBar.animate().alpha(1f).translationY(0f).setDuration(280)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.2f)).start();
+        }
+    }
+
+    private void hideApplyBar(){
+        if(applyBar==null)return;
+        applyBar.animate().cancel();
+        applyBar.animate().alpha(0f).translationY(MobileUi.dp(this,46)).setDuration(220)
+            .withEndAction(()->applyBar.setVisibility(View.GONE)).start();
+    }
+
+    /** Store download + install on a game-owned thread: survives settings. */
+    void downloadAndInstallStoreItem(ModStoreClient.Item item){
+        setInstallTitle(item.title);
+        reportInstallProgress("Descargando desde la tienda…",0,0);
+        new Thread(()->{
+            try{
+                ModStoreClient.Downloaded downloaded=ModStoreClient.download(this,item,
+                    (stage,current,total)->reportInstallProgress(stage,current,total));
+                reportInstallProgress("Descarga verificada · instalando…",1,1);
+                installModFile(downloaded.file,downloaded.fileName,true);
+            }catch(Exception ex){
+                String message=ex.getMessage()==null?"No se pudo descargar el mod.":ex.getMessage();
+                reportInstallFinished(false,message);
+                runOnUiThread(()->Toast.makeText(this,"Tienda: "+message,Toast.LENGTH_LONG).show());
+            }
+        },"GB-store-install").start();
+    }
+
+    private void beginUniversalImport(Uri uri){
+        String name=queryPickedName(uri);
+        String lower=name.toLowerCase(Locale.ROOT);
+        if(lower.endsWith(".xdelta")||lower.endsWith(".vcdiff")){beginLegacyImport(uri);return;}
+        setInstallTitle(name);reportInstallProgress("Analizando el archivo para detectar el tipo de mod…",0,0);
+        new Thread(() -> {
+            try{
+                long size=queryPickedSize(uri);
+                long legacyCap=256L*1024L*1024L;
+                if(size>legacyCap){
+                    // Too big to ever be a Legacy patch: stream it as content.
+                    installContentUri(uri);
+                    return;
+                }
+                File staged=copyUriToStaging(uri,legacyCap);
+                if(staged==null){installContentUri(uri);return;}
+                routeStagedMod(staged,name);
+            }catch(Exception ex){
+                String message=ex.getMessage()==null?"No se pudo importar el mod.":ex.getMessage();
+                runOnUiThread(() -> {
+                    reportInstallFinished(false,message);
+                    Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+                });
+            }
+        },"GB-universal-import").start();
+    }
+
+    /**
+     * Install a mod that already exists as a local file (store download or
+     * scanned mods folder). With consume=false the source file is copied
+     * first and never modified or deleted.
+     */
+    void installModFile(File source,String displayName,boolean consume){
+        if(source==null)return;
+        String name=displayName==null||displayName.isEmpty()?source.getName():displayName;
+        setInstallTitle(name);reportInstallProgress("Analizando el archivo…",0,0);
+        new Thread(() -> {
+            try{
+                File staged=source;
+                if(!consume){
+                    File root=new File(getCacheDir(),"mod-import");
+                    if(!root.isDirectory()&&!root.mkdirs()&&!root.isDirectory())throw new IOException("No se pudo crear la carpeta temporal de mods.");
+                    staged=new File(root,"staged-"+System.nanoTime()+".bin");
+                    try(InputStream in=new FileInputStream(source);FileOutputStream dst=new FileOutputStream(staged)){
+                        byte[] buffer=new byte[64*1024];int n;
+                        while((n=in.read(buffer))!=-1)dst.write(buffer,0,n);
+                        dst.flush();dst.getFD().sync();
+                    }catch(IOException ex){staged.delete();throw ex;}
+                }
+                routeStagedMod(staged,name);
+            }catch(Exception ex){
+                String message=ex.getMessage()==null?"No se pudo instalar el mod.":ex.getMessage();
+                runOnUiThread(() -> {
+                    reportInstallFinished(false,message);
+                    Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+                });
+            }
+        },"GB-mod-file-install").start();
+    }
+
+    /** Route a staged file by content. Takes ownership of the file. */
+    private void routeStagedMod(File staged,String name){
+        if(ContentPackManager.looksLikeRomPatch(staged)){
+            if(staged.length()>256L*1024L*1024L){
+                staged.delete();
+                runOnUiThread(() -> showLegacyImportFailure("El parche supera el límite de importación Legacy de 256 MiB."));
+                return;
+            }
+            runOnUiThread(() -> {
+                if(activeSettings!=null)activeSettings.updateLegacyImportStatus("FORMATO DETECTADO · parche de ROM (Legacy). Comprobando la ROM limpia…",0);
+            });
+            beginLegacyImportFile(staged,name);
+            return;
+        }
+        try{
+            File installed=ContentPackManager.installStaged(this,staged,name,(stage,current,total)->runOnUiThread(()->{
+                reportInstallProgress(stage,current,total);
+            }));
+            runOnUiThread(() -> {
+                boolean trackPack=DkrTrackPackManager.isInstalledTrackDirectory(installed);
+                String message = trackPack
+                    ? "Pista validada y añadida al catálogo. Pulsa «Reiniciar y aplicar» para reconstruir el contenido."
+                    : "Mod instalado y verificado: "+installed.getName()+". Pulsa «Reiniciar y aplicar» para cargarlo.";
+                reportInstallFinished(true,message);
+                Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            });
+        }catch(Exception ex){
+            staged.delete();
+            String message=ex.getMessage()==null?"No se pudo instalar el paquete.":ex.getMessage();
+            runOnUiThread(() -> {
+                reportInstallFinished(false,message);
+                Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            });
+        }
+    }
+
+    /** Content-pack import straight from a document Uri (large texture packs). */
+    private void installContentUri(Uri uri){
+        try{
+            File installed=ContentPackManager.importZip(this,uri,(stage,current,total)->runOnUiThread(()->{
+                reportInstallProgress(stage,current,total);
+            }));
+            runOnUiThread(() -> {
+                boolean trackPack=DkrTrackPackManager.isInstalledTrackDirectory(installed);
+                reportInstallFinished(true,"Mod instalado y verificado: "+installed.getName());
+                Toast.makeText(this,trackPack
+                    ? "Pista validada y añadida al catálogo. Pulsa «Reiniciar y aplicar»."
+                    : "Mod instalado y verificado: "+installed.getName()+". Pulsa «Reiniciar y aplicar» para cargarlo.",Toast.LENGTH_LONG).show();
+            });
+        }catch(Exception ex){
+            String message=ex.getMessage()==null?"No se pudo importar el paquete ZIP.":ex.getMessage();
+            runOnUiThread(() -> {
+                reportInstallFinished(false,message);
+                Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            });
+        }
+    }
+
+    /** Install one file found by the mods-folder scan. */
+    void installScannedMod(ScannedMod mod){
+        if(mod==null)return;
+        if(mod.uri!=null)beginUniversalImport(mod.uri);
+        else if(mod.file!=null)installModFile(mod.file,mod.name,false);
+    }
+
+    /**
+     * Install every scanned content pack one after another (never in
+     * parallel, so destination naming cannot race). Legacy patches are
+     * skipped here on purpose: each one needs its own ROM-base check and
+     * variant choice, so they install individually from the list.
+     */
+    void installScannedMods(java.util.List<ScannedMod> mods){
+        if(mods==null||mods.isEmpty())return;
+        new Thread(() -> {
+            int installed=0,skippedLegacy=0,failed=0;
+            for(ScannedMod mod:mods){
+                File staged=null;
+                try{
+                    if(mod.uri!=null){
+                        staged=copyUriToStaging(mod.uri,256L*1024L*1024L);
+                        if(staged==null){installContentUri(mod.uri);installed++;continue;}
+                    }else if(mod.file!=null){
+                        File root=new File(getCacheDir(),"mod-import");
+                        if(!root.isDirectory()&&!root.mkdirs()&&!root.isDirectory())throw new IOException("Sin carpeta temporal.");
+                        staged=new File(root,"staged-"+System.nanoTime()+".bin");
+                        try(InputStream in=new FileInputStream(mod.file);FileOutputStream dst=new FileOutputStream(staged)){
+                            byte[] buffer=new byte[64*1024];int n;
+                            while((n=in.read(buffer))!=-1)dst.write(buffer,0,n);
+                        }
+                    }
+                    if(staged==null)continue;
+                    if(ContentPackManager.looksLikeRomPatch(staged)){skippedLegacy++;staged.delete();continue;}
+                    ContentPackManager.installStaged(this,staged,mod.name,(stage,current,total)->runOnUiThread(()->{
+                        reportInstallProgress(stage,current,total);
+                    }));
+                    installed++;
+                }catch(Exception ex){
+                    failed++;
+                    if(staged!=null)staged.delete();
+                }
+            }
+            final int done=installed,legacy=skippedLegacy,errors=failed;
+            runOnUiThread(() -> {
+                String message="Instalados "+done+" mod(s) desde la carpeta."
+                    +(legacy>0?" "+legacy+" parche(s) Legacy se instalan uno a uno desde la lista.":"")
+                    +(errors>0?" "+errors+" no se pudieron instalar.":"")
+                    +" Pulsa «Reiniciar y aplicar» para cargarlos.";
+                Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            });
+        },"GB-mods-scan-install").start();
+    }
+
+    /** Walk a picked folder tree collecting installable mod files. */
+    private void scanModsTree(Uri treeUri){
+        new Thread(() -> {
+            java.util.List<ScannedMod> found=new java.util.ArrayList<>();
+            try{
+                String rootId=android.provider.DocumentsContract.getTreeDocumentId(treeUri);
+                scanDocumentChildren(treeUri,rootId,0,found);
+            }catch(Exception ignored){}
+            runOnUiThread(() -> {
+                if(activeSettings!=null)activeSettings.showScannedMods(found);
+                else Toast.makeText(this,"Mods encontrados: "+found.size(),Toast.LENGTH_LONG).show();
+            });
+        },"GB-mods-scan").start();
+    }
+
+    private void scanDocumentChildren(Uri treeUri,String parentId,int depth,java.util.List<ScannedMod> found){
+        if(depth>4||found.size()>=200)return;
+        Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(treeUri,parentId);
+        String[] columns={android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
+            android.provider.DocumentsContract.Document.COLUMN_SIZE};
+        try(android.database.Cursor c=getContentResolver().query(children,columns,null,null,null)){
+            if(c==null)return;
+            while(c.moveToNext()&&found.size()<200){
+                String docId=c.getString(0);String name=c.getString(1);String mime=c.getString(2);
+                long size=c.isNull(3)?-1L:c.getLong(3);
+                if(docId==null||name==null)continue;
+                if(android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){
+                    scanDocumentChildren(treeUri,docId,depth+1,found);
+                }else{
+                    String lower=name.toLowerCase(Locale.ROOT);
+                    if(lower.endsWith(".zip")||lower.endsWith(".dkrmap")||lower.endsWith(".xdelta")||lower.endsWith(".vcdiff")){
+                        found.add(new ScannedMod(name,
+                            android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri,docId),size));
+                    }
+                }
+            }
+        }catch(RuntimeException ignored){}
+    }
+
     private String queryPickedName(Uri uri){
         try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
             if(c!=null&&c.moveToFirst()){int col=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);if(col>=0)return c.getString(col);}
@@ -604,12 +1041,30 @@ public final class GameActivity extends SDLActivity {
     }
 
     private void beginLegacyImport(Uri uri){
+        setInstallTitle(queryPickedName(uri));reportInstallProgress("Analizando el parche…",0,0);
         if(activeSettings!=null)activeSettings.updateLegacyImportStatus("ANALIZANDO · identificando VCDIFF, ROM base y compresión del parche…",0);
         new Thread(() -> {
             File picked=null;
             try{
                 picked=copyLegacySelection(uri);
                 String name=queryPickedName(uri);
+                File archive=picked;picked=null;
+                beginLegacyImportFile(archive,name);
+            }catch(Exception ex){
+                String message=ex.getMessage()==null?"No se pudo preparar el parche XDelta.":ex.getMessage();
+                runOnUiThread(() -> showLegacyImportFailure(message));
+            }finally{
+                if(picked!=null)picked.delete();
+            }
+        },"GB-legacy-inspect").start();
+    }
+
+    /** Legacy import from an already-staged file; takes ownership of it. */
+    private void beginLegacyImportFile(File pickedFile,String name){
+        setInstallTitle(name);reportInstallProgress("Comprobando la ROM base del parche…",0,0);
+        new Thread(() -> {
+            File picked=pickedFile;
+            try{
                 String detected=LegacyModManager.describePackage(picked,null);
                 if(activeSettings!=null)activeSettings.updateLegacyImportStatus("FORMATO DETECTADO · "+detected+". Comprobando la ROM limpia Diddy Kong Racing y la revisión requerida…",0);
                 java.util.List<String> variants=LegacyModManager.listPatchOptions(picked);
@@ -649,6 +1104,7 @@ public final class GameActivity extends SDLActivity {
     private void cancelLegacyPatchChoices(File archive){
         if(archive!=null)archive.delete();
         if(activeSettings!=null)activeSettings.updateLegacyImportStatus("IMPORTACIÓN CANCELADA · no se aplicó ningún parche; la ROM original permanece intacta.",0);
+        reportInstallFinished(false,"Importación cancelada.");
     }
 
     private void prepareLegacyImport(File picked,String originalName,String selectedEntry){
@@ -672,6 +1128,7 @@ public final class GameActivity extends SDLActivity {
                     String outputSize=String.format(java.util.Locale.ROOT,"%.2f MiB",prepared.output.length()/(1024.0*1024.0));
                     String message="MOD COMPATIBLE · "+romLabel+" verificada · "+detected+". XDelta decodificado; salida "+outputSize+" y tabla maestra de recursos DKR validadas dentro del límite de 64 MiB. La ROM original permanece intacta.";
                     if(activeSettings!=null){activeSettings.updateLegacyImportStatus(message,1);activeSettings.refreshLegacyMods();}
+                    reportInstallFinished(true,message);
                 });
             }catch(Exception ex){
                 String message=ex.getMessage()==null?"No se pudo preparar el parche XDelta.":ex.getMessage();
@@ -683,9 +1140,14 @@ public final class GameActivity extends SDLActivity {
     private void showLegacyImportFailure(String message){
         String status="NO APLICADO · compatibilidad no confirmada. "+message+" La ROM original permanece intacta.";
         if(activeSettings!=null)activeSettings.updateLegacyImportStatus(status,2);
-        new AlertDialog.Builder(this).setTitle("Parche XDelta no compatible / no aplicado")
-            .setMessage(message+"\n\nLa ROM original no se modificó.")
-            .setPositiveButton("Cerrar",null).show();
+        reportInstallFinished(false,message);
+        if(activeSettings!=null){
+            new AlertDialog.Builder(this).setTitle("Parche XDelta no compatible / no aplicado")
+                .setMessage(message+"\n\nLa ROM original no se modificó.")
+                .setPositiveButton("Cerrar",null).show();
+        }else{
+            Toast.makeText(this,"Parche no aplicado: "+message,Toast.LENGTH_LONG).show();
+        }
     }
 
     private String readText(Uri uri) throws IOException {
@@ -719,29 +1181,13 @@ public final class GameActivity extends SDLActivity {
             try(OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null)throw new IOException("No se pudo crear el ZIP.");saveDataManager.exportZip(out);Toast.makeText(this,"Save Data exportado.",Toast.LENGTH_LONG).show();}catch(Exception ex){Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show();}
         } else if(requestCode==IMPORT_CONTENT_PACK) {
             Toast.makeText(this,"Importando y comprobando el ZIP en segundo plano…",Toast.LENGTH_LONG).show();
-            new Thread(() -> {
-                try {
-                    File installed=ContentPackManager.importZip(this,uri,(stage,current,total)->runOnUiThread(()->{
-                        if(activeSettings!=null)activeSettings.updateContentImportProgress(stage,current,total);
-                    }));
-                    runOnUiThread(() -> {
-                        boolean trackPack=DkrTrackPackManager.isInstalledTrackDirectory(installed);
-                        if(activeSettings!=null){activeSettings.updateContentImportProgress("Importación terminada",1,1);activeSettings.refreshContentPacks();activeSettings.markContentChangesPending();}
-                        String message = trackPack
-                            ? "Pista validada y añadida al catálogo. Pulsa «Reiniciar y aplicar» para reconstruir el contenido. Este runtime todavía no puede activarla en Track Select."
-                            : "Paquete importado y verificado: "+installed.getName()+". Pulsa «Reiniciar y aplicar» para cargar mods/texturas.";
-                        Toast.makeText(this,message,Toast.LENGTH_LONG).show();
-                    });
-                } catch(Exception ex) {
-                    runOnUiThread(() -> {
-                        String message=ex.getMessage()==null?"No se pudo importar el paquete ZIP.":ex.getMessage();
-                        if(activeSettings!=null)activeSettings.updateContentImportProgress("Error: "+message,0,0);
-                        Toast.makeText(this,message,Toast.LENGTH_LONG).show();
-                    });
-                }
-            },"GB-content-import").start();
+            new Thread(() -> installContentUri(uri),"GB-content-import").start();
         } else if(requestCode==IMPORT_LEGACY_PATCH) {
             beginLegacyImport(uri);
+        } else if(requestCode==IMPORT_ANY_MOD) {
+            beginUniversalImport(uri);
+        } else if(requestCode==SCAN_MODS_FOLDER) {
+            scanModsTree(uri);
         } else if(requestCode==IMPORT_SAVE_DATA) {
             try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("No se pudo abrir el ZIP.");String msg=saveDataManager.importZip(in);Toast.makeText(this,msg+" Reinicia el juego para cargarlo.",Toast.LENGTH_LONG).show();}catch(Exception ex){Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show();}
         }

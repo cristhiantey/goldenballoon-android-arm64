@@ -34,7 +34,7 @@ final class GoldUi {
     static LinearLayout disclosure(LinearLayout parent,String title){
         LinearLayout card=panel(parent),body=new LinearLayout(parent.getContext());body.setOrientation(1);body.setVisibility(View.GONE);
         Button heading=button(card,"▸  "+title,false,()->{});heading.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        heading.setOnClickListener(v->{boolean open=body.getVisibility()!=View.VISIBLE;body.setVisibility(open?View.VISIBLE:View.GONE);heading.setText((open?"▾  ":"▸  ")+title);heading.setContentDescription(title+(open?", expandido":", cerrado"));});
+        heading.setOnClickListener(v->{boolean open=body.getVisibility()!=View.VISIBLE;body.setVisibility(open?View.VISIBLE:View.GONE);heading.setText((open?"▾  ":"▸  ")+title);heading.setContentDescription(title+(open?", expandido":", cerrado"));if(open){body.setAlpha(0f);body.setTranslationY(MobileUi.dp(body.getContext(),8));body.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}});
         heading.setContentDescription(title+", cerrado");card.addView(body);return body;
     }
     static void backdrop(View view){

@@ -38,7 +38,7 @@ assert "if (file->owns_source)" in registry
 assert "zip_last_path" in source and "zip_last_index" in source
 assert "owns_source" in registry_h
 assert "GB_VERSION_CODE:-40736" in build and "GB_VERSION_CODE <= 40735" in build
-assert "os.environ.get('GB_VERSION_CODE','40800')" in packager
-assert "int(version_code) <= 40799" in packager
+assert "os.environ.get('GB_VERSION_CODE','40900')" in packager
+assert "int(version_code) <= 40899" in packager
 assert "512 MiB" in notes and "1.05x" in notes and "sin medirlo en dispositivo real" in notes
 print("PASS: PATCH11 rocket-only airborne pickups, bounded flight steering, Krunch-donor cruise tune and ZIP source LRU contracts")

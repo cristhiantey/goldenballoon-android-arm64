@@ -22,8 +22,8 @@ notes = read("V4_7_PATCH_40712_MOD_MANAGER_NOTES.md")
 def test_patch_metadata_and_abis():
     assert "GB_VERSION_CODE:-40736" in build
     assert "GB_VERSION_CODE <= 40735" in build
-    assert "GB_VERSION_CODE','40800'" in packager
-    assert "GB_VERSION_NAME','V4.8'" in packager
+    assert "GB_VERSION_CODE','40900'" in packager
+    assert "GB_VERSION_NAME','V4.9'" in packager
     assert "arm64-v8a,armeabi-v7a" in build
     assert "org.goldenballoon.mobile" in activity
 

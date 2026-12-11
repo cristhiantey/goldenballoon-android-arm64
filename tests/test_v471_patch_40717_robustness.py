@@ -44,7 +44,7 @@ def test_signaling_health_retries_real_lan_code_and_version_identity():
     assert 'CONNECT_TIMEOUT_MS = 15000' in api and 'READ_TIMEOUT_MS = 30000' in api
     assert 'awaitHealthy' in api and 'Despertando servidor' in api and 'attempt <= 3' in api
     assert 'Idempotency-Key' in api and 'idempotentResponses' in read('server/p2p-signaling/server.js')
-    assert 'BuildFeatures.SIGNALING_URL' in api and 'GB_SIGNALING_URL' in build and "'40800'" in pack
+    assert 'BuildFeatures.SIGNALING_URL' in api and 'GB_SIGNALING_URL' in build and "'40900'" in pack
     assert 'room.hostLan()' in activity and 'room.joinLan(invite)' in activity
     assert 'GBLAN://' in room and 'new InetSocketAddress("0.0.0.0",PORT)' in room
     assert 'startLanRoom(true' in settings and 'startLanRoom(false' in settings

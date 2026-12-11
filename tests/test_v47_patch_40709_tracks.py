@@ -26,7 +26,7 @@ assert "DkrTrackPackManager.isInstalledTrackDirectory(installed)" in activity
 assert "DkrTrackPackManager.isInstalledTrackDirectory(installed)" not in launcher
 assert "IMPORTAR MOD / TEXTURAS ZIP" not in launcher
 assert "GB_VERSION_CODE:-40736" in build and "GB_VERSION_CODE <= 40735" in build
-assert "'40800'" in packager and "'V4.8'" in packager
+assert "'40900'" in packager and "'V4.9'" in packager
 assert "`versionCode` to `40709`" in notes and "org.goldenballoon.mobile" in notes
 assert "does **not** make" in notes.lower() and "track select" in notes.lower()
 print("PASS: V4.7 patch 40709 tracks, linked HD texture validation, mixed-pack classification, safe catalog and honest runtime gating")

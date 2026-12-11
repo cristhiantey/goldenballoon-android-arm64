@@ -221,25 +221,19 @@ typedef struct PublicServerPreset {
     const char *region;
 } PublicServerPreset;
 
-/* Public AemuPostoffice relays from PPSSPP's maintained server list.
- * Direct measurement on the player's phone is authoritative: labels/regions
- * are hints only, never a hardcoded assumption about which route is fastest. */
+/* Public AemuPostoffice relays, pruned 2026-11-30: every historical entry
+ * was probed with this client's own protocol (LOGIN + group CONNECT) and
+ * only the relays that answered with a BSSID event remain. 11 of the 17
+ * accepted the TCP connection but never answered the protocol, and a
+ * TCP-connect-only probe scored them as "online" — matched players then
+ * hung forever on "ESPERANDO CONFIRMACION DEL RELAY". Direct measurement
+ * on the player's phone is still authoritative for choosing among these:
+ * labels/regions are hints only. Re-verify before adding new entries. */
 static const PublicServerPreset kPublicServers[] = {
-    { "BR RELAY SP", "jpa36a7.glddns.com", "BR" },
-    { "PSP BRASIL SP", "pspbrasil.duckdns.org", "BR" },
-    { "BR SPRAWL", "brazil-01.sprawl-relay.link", "BR" },
-    { "NT ARENA BR", "ntarena.duckdns.org", "BR" },
     { "ARENA US", "relay-usa.arenaanywhere.site", "US" },
-    { "PSI-HATE US", "psi-hate.com", "US" },
     { "MGN US", "psp.mgn.pub", "US" },
-    { "SOCOM FR", "socom.cc", "EU" },
-    { "EA HUB FR", "eahub.eu", "EU" },
-    { "ARENA EU", "relay.arenaanywhere.site", "EU" },
     { "GAMES NEXUS IT", "adhoc.gamesnexus.ovh", "EU" },
     { "AEMU TEST DE", "185.183.157.234", "EU" },
-    { "ARENA SA", "relay-sa.arenaanywhere.site", "SA" },
-    { "JEDDAH RELAY", "jeddah-relay.ddns.net", "MENA" },
-    { "ARENA ASIA", "relay-asia.arenaanywhere.site", "ASIA" },
     { "NEKO PSP JP", "cat.wjg.jp", "JP" },
     { "ALPHA ADHOC IN", "140.245.237.12", "IN" },
 };

@@ -80,8 +80,8 @@ def test_patch21_release_identity_and_cumulative_history_exist():
     packager = read("tools/android/package_sdk.py")
     assert 'GB_VERSION_CODE="${GB_VERSION_CODE:-40736}"' in build
     assert "GB_VERSION_CODE must be numeric and greater than 40735" in build
-    assert "os.environ.get('GB_VERSION_CODE','40800')" in packager
-    assert "int(version_code) <= 40799" in packager
+    assert "os.environ.get('GB_VERSION_CODE','40900')" in packager
+    assert "int(version_code) <= 40899" in packager
     history = read("PATCH_HISTORY.md")
     assert "PATCH18" in history and "PATCH19" in history and "PATCH20" in history and "PATCH21" in history
 

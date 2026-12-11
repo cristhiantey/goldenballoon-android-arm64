@@ -6,6 +6,7 @@ import android.content.*;
 import android.net.wifi.WpsInfo;
 import android.net.wifi.p2p.*;
 import android.os.*;
+import android.widget.ArrayAdapter;
 import java.io.*;
 import java.net.*;
 import java.util.regex.Matcher;
@@ -336,7 +337,20 @@ final class NativeRoom implements AutoCloseable {
         });
         try{wifi.createGroup(channel,new WifiP2pManager.ActionListener(){
             public void onSuccess(){if(open){ownsWifiGroup=true;status("Sala Wi-Fi Direct creada. Esperando al jugador 2…");}else try{wifi.removeGroup(channel,new WifiP2pManager.ActionListener(){public void onSuccess(){}public void onFailure(int ignored){}});}catch(RuntimeException ignored){}}
-            public void onFailure(int reason){failSetup("No se pudo crear la sala Wi-Fi Direct ("+reason+"). Comprueba Wi-Fi y permisos.");}
+            public void onFailure(int reason){
+                // V4.9: BUSY casi siempre significa que ya existe un grupo
+                // Wi-Fi Direct persistente de una sesión anterior. Ese grupo
+                // sirve igual: el servidor TCP ya está escuchando, así que se
+                // continúa como anfitrión en vez de cerrar la sala.
+                if(reason==WifiP2pManager.BUSY){
+                    try{wifi.requestGroupInfo(channel,group->{
+                        if(!open)return;
+                        if(group!=null){status("Sala Wi-Fi Direct creada. Esperando al jugador 2…");}
+                        else failSetup("No se pudo crear la sala Wi-Fi Direct ("+reason+"). Comprueba Wi-Fi y permisos.");
+                    });return;}catch(SecurityException ignored){}
+                }
+                failSetup("No se pudo crear la sala Wi-Fi Direct ("+reason+"). Comprueba Wi-Fi y permisos.");
+            }
         });}catch(SecurityException ex){throw new IOException("Concede el permiso Wi-Fi Direct.",ex);}
     }
     void joinWifi() throws IOException {
@@ -426,18 +440,51 @@ final class NativeRoom implements AutoCloseable {
         BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
         if(adapter==null || !adapter.isEnabled())throw new IOException("Activa Bluetooth antes de entrar.");
         try{
-            ArrayList<BluetoothDevice> bonded=new ArrayList<>(adapter.getBondedDevices());
-            if(bonded.isEmpty())throw new IOException("Empareja ambos teléfonos en los ajustes Bluetooth.");
-            String[] names=new String[bonded.size()];
-            for(int i=0;i<names.length;i++)names[i]=bonded.get(i).getName();
-            new AlertDialog.Builder(room).setTitle("Elegir teléfono host emparejado")
-                .setItems(names,(d,index)->io.execute(()->{try{
-                    adapter.cancelDiscovery();
-                    BluetoothSocket socket=bonded.get(index).createRfcommSocketToServiceRecord(SERVICE);
-                    socket.connect();if(!open){quietly(socket);return;}bindBluetooth(socket,1);
-                }catch(IOException | SecurityException ex){lost(ex);}}))
-                .setNegativeButton("Cancelar",null).show();
+            // V4.9: antes solo se listaban los teléfonos ya emparejados y, si
+            // no había ninguno, la sala moría con un error. Ahora el selector
+            // muestra los emparejados y va añadiendo los que se descubren
+            // cerca en directo; al elegir uno se enlaza y se conecta.
+            final ArrayList<BluetoothDevice> devices=new ArrayList<>(adapter.getBondedDevices());
+            final ArrayAdapter<String> adapterList=new ArrayAdapter<>(room,android.R.layout.simple_list_item_1);
+            for(BluetoothDevice d:devices)adapterList.add(deviceLabel(d,true));
+            final AlertDialog[] dialogHolder=new AlertDialog[1];
+            final BroadcastReceiver[] receiverHolder=new BroadcastReceiver[1];
+            Runnable cleanup=()->{
+                try{adapter.cancelDiscovery();}catch(SecurityException ignored){}
+                if(receiverHolder[0]!=null)try{room.unregisterReceiver(receiverHolder[0]);}catch(RuntimeException ignored){}
+                receiverHolder[0]=null;
+            };
+            receiverHolder[0]=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent intent){
+                if(!open)return;
+                if(BluetoothDevice.ACTION_FOUND.equals(intent.getAction())){
+                    BluetoothDevice found=intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                    if(found==null)return;
+                    for(BluetoothDevice d:devices)if(d.getAddress().equals(found.getAddress()))return;
+                    devices.add(found);adapterList.add(deviceLabel(found,false));adapterList.notifyDataSetChanged();
+                }
+            }};
+            IntentFilter filter=new IntentFilter(BluetoothDevice.ACTION_FOUND);
+            if(Build.VERSION.SDK_INT>=33)room.registerReceiver(receiverHolder[0],filter,Context.RECEIVER_NOT_EXPORTED);
+            else room.registerReceiver(receiverHolder[0],filter);
+            dialogHolder[0]=new AlertDialog.Builder(room).setTitle("Elegir teléfono anfitrión · buscando cerca…")
+                .setAdapter(adapterList,(d,index)->{
+                    BluetoothDevice target=devices.get(index);cleanup.run();
+                    io.execute(()->{try{
+                        BluetoothSocket socket=target.createRfcommSocketToServiceRecord(SERVICE);
+                        socket.connect();if(!open){quietly(socket);return;}bindBluetooth(socket,1);
+                    }catch(IOException | SecurityException ex){lost(ex);}});
+                })
+                .setNegativeButton("Cancelar",(d,w)->cleanup.run())
+                .setOnDismissListener(d->cleanup.run())
+                .show();
+            if(devices.isEmpty())status("Buscando teléfonos Bluetooth cercanos… deja el otro teléfono en «Crear · Bluetooth», visible.");
+            adapter.startDiscovery();
         }catch(SecurityException ex){throw new IOException("Concede el permiso Bluetooth.",ex);}
+    }
+    private static String deviceLabel(BluetoothDevice device,boolean bonded){
+        String name;try{name=device.getName();}catch(SecurityException ex){name=null;}
+        if(name==null||name.trim().isEmpty())name=device.getAddress();
+        return bonded?name:name+" · cercano";
     }
     @Override public void close(){disconnect();}
     void disconnect(){

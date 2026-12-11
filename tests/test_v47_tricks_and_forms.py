@@ -39,5 +39,5 @@ assert "WIZPIG_VISUAL_FORM_ROCKET" in wizpig and "ASSET_OBJECT_ID_WIZPIGROCKET" 
 assert "set_camera_shake_by_distance" in wizpig
 assert "TERRY_VISUAL_FORM_FLIGHT" in terry and "TERRY_ANIM_FLY" in terry
 assert "update_rocket_form" in racer and "update_rocket_form" in rocket
-assert "Golden Balloon V4.8" in (ROOT / "tools/android/package_sdk.py").read_text()
+assert "Golden Balloon V4.9" in (ROOT / "tools/android/package_sdk.py").read_text()
 print("V4.7 patch tricks/forms/controller contract: PASS")

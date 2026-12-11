@@ -727,11 +727,21 @@ bool mdkr_rollback_game_runtime_level_ready(void) {
          * so US ROMs still resolve to 30 and admit exactly as before. */
         const uint8_t authored_cadence_hz =
             (uint8_t)(platform_source_field_hz() / 2);
+        /* The launcher narrowed the manifest's vehicle mask with the retail
+         * 2-player table at preparation time (android_native_match.c); the
+         * loaded side must be narrowed identically or Spaceport Alpha /
+         * Frosty Village online races are rejected on a mask mismatch. */
+        extern uint8_t mdkr_online_trackselect_narrow_2p(
+            uint8_t mask, uint16_t trackId, unsigned occupied);
+        const uint8_t loaded_vehicle_mask = mdkr_online_trackselect_narrow_2p(
+            (uint8_t)leveltable_vehicle_usable(level_id()),
+            (uint16_t)level_id(),
+            manifest != NULL ? manifest->slot_count : 0u);
         if (manifest == NULL || level_id() < 0 || level_id() > UINT16_MAX ||
             !mdkr_match_manifest_accepts_loaded_race(
                 manifest, (uint16_t)level_id(),
                 (uint8_t)leveltable_type(level_id()),
-                (uint8_t)leveltable_vehicle_usable(level_id()),
+                loaded_vehicle_mask,
                 authored_cadence_hz)) {
             fprintf(stderr,
                     "[ROLLBACK] online race admission rejected "
@@ -745,7 +755,7 @@ bool mdkr_rollback_game_runtime_level_ready(void) {
                     authored_cadence_hz,
                     manifest != NULL ? manifest->rules : 0u,
                     manifest != NULL ? manifest->vehicle_mask : 0u,
-                    (unsigned)leveltable_vehicle_usable(level_id()));
+                    (unsigned)loaded_vehicle_mask);
             return false;
         }
     }

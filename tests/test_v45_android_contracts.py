@@ -25,8 +25,8 @@ require("MGB64_PORTMASTER_GLES=1" in android_block,
         "Android target has not enabled the OpenGL ES route")
 
 pkg = read("tools/android/package_sdk.py")
-require("os.environ.get('GB_VERSION_CODE','40800')" in pkg and "os.environ.get('GB_VERSION_NAME','V4.8')" in pkg,
-        "Android packager must keep visible V4.8 and current versionCode default")
+require("os.environ.get('GB_VERSION_CODE','40900')" in pkg and "os.environ.get('GB_VERSION_NAME','V4.9')" in pkg,
+        "Android packager must keep visible V4.9 and current versionCode default")
 require("libgbprobe.so" not in pkg,
         "Old Vulkan probe library remains packaged")
 require("org.goldenballoon.mobile" in pkg,

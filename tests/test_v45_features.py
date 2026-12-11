@@ -12,7 +12,7 @@ bridge = (ROOT / "platform/android/android_bridge.c").read_text()
 notes = (ROOT / "V4_6_UPDATE_NOTES.md").read_text()
 
 # Main UI: centered bounded dialog, iconography, tabs, and the two current footer actions.
-assert '"V4.8"' in settings
+assert '"V4.9"' in settings
 assert 'w.setGravity(Gravity.CENTER)' in settings
 assert 'MobileUi.dp(game,1120)' in settings
 assert 'MobileUi.button(footer,"Aplicar"' in settings
@@ -26,7 +26,7 @@ assert 'controllerLiveStatus' in settings and 'L1' in settings and 'R1' in setti
 assert 'Salas privadas con código temporalmente desactivadas' not in settings
 assert 'openRoomButton' in settings and 'preparedOnlineRoomCode' in settings
 assert 'No hay una partida rápida confirmada para iniciar' in settings
-assert '"Trucos"' in settings and '"P2P / Internet"' in settings
+assert '"Trucos"' in settings and '"P2P / Internet"' in settings  # Parche V4.9: la pestaña vuelve solo con el interruptor de visibilidad
 assert 'Servidor personalizado · opciones avanzadas' in settings
 assert 'new ProgressBar(game)' in settings and 'handler.postDelayed(this,360)' in settings
 

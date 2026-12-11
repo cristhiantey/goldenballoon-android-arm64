@@ -867,6 +867,29 @@ static s32 sGbV4OnlinePostraceMenu;
 static s32 sGbV4OnlinePostraceReuseRoom;
 static u32 sGbV4OnlineFinishedEpoch;
 static s32 sGbV4OnlineLaunchAnimTicks;
+static s32 sGbV4OnlineLaunchWaitTicks;
+
+/* The online race manifest may only name a standard race track. Level id 0
+ * is the hub world (RACETYPE_HUBWORLD), and it used to slip in as the
+ * default track whenever the host reached the lobby without opening the
+ * track menu (quick match): the level loaded, but the rollback admission
+ * gate rejected a "standard race" on a hub world and the engine exited on
+ * BOTH phones ("El motor no pudo iniciar"). Resolve every online track
+ * through here: a valid race track passes unchanged; anything else falls
+ * back to the retail track grid's first entry (Ancient Lake). */
+static s32 gb_v4_online_sanitize_track(s32 track) {
+    if (track > 0 && leveltable_type(track) == RACETYPE_DEFAULT) return track;
+    {
+        s32 first = gTrackSelectIDs[0][0];
+        s32 id;
+        if (first > 0 && leveltable_type(first) == RACETYPE_DEFAULT) return first;
+        for (id = 1; id <= 65; id++) {
+            if (leveltable_type(id) == RACETYPE_DEFAULT &&
+                leveltable_vehicle_usable(id) != 0) return id;
+        }
+    }
+    return track;
+}
 static char sGbV4OnlineNotice[96];
 static void gb_v4_online_server_menu_init(void);
 static s32 gb_v4_online_server_menu_loop(s32 updateRate);
@@ -5215,7 +5238,7 @@ void menu_title_screen_init(void) {
     sGbV4OnlineMatchRequested = 0;
     sGbV4OnlineCharacterIndex = 0;
     sGbV4OnlineCharacterId = CHARACTER_DIDDY;
-    sGbV4OnlineTrackId = 0;
+    sGbV4OnlineTrackId = gb_v4_online_sanitize_track(0);
     sGbV4OnlineVehicleId = VEHICLE_CAR;
     sGbV4OnlinePostraceMenu = FALSE;
     sGbV4OnlinePostraceReuseRoom = FALSE;
@@ -6060,7 +6083,10 @@ static s32 gb_v4_online_lobby_menu_loop(s32 updateRate) {
     } else if (sGbV4OnlineMatchRequested < 2) {
         gb_v4_online_set_character((u8)gb_v4_online_character_from_engine(sGbV4OnlineCharacterId));
         gb_v4_online_set_vehicle((u8)sGbV4OnlineVehicleId);
-        if (snap.self_id == snap.host_id) gb_v4_online_set_track((u16)sGbV4OnlineTrackId);
+        if (snap.self_id == snap.host_id) {
+            sGbV4OnlineTrackId = gb_v4_online_sanitize_track(sGbV4OnlineTrackId);
+            gb_v4_online_set_track((u16)sGbV4OnlineTrackId);
+        }
         if (snap.p2p_mode) gb_v41_selection_ready(1);
         sGbV4OnlineMatchRequested = 2;
         sGbV4OnlineNotice[0] = '\0';
@@ -6121,6 +6147,30 @@ static s32 gb_v4_online_lobby_menu_loop(s32 updateRate) {
         }
         gIgnorePlayerInputTime = 0;
         return MENU_RESULT_CONTINUE;
+    }
+
+    /* Launch watchdog: prepare_online_race succeeded (MatchRequested == 3)
+     * and the lobby faded to FADE_STAY, but the engine never took over (no
+     * session begin / level load followed). Never strand the player on the
+     * opaque black veil: after ~10 s, cancel the veil, retire this epoch
+     * and return to a live lobby with an explicit error. This only runs
+     * while the menu still owns the frame; once the session begins,
+     * mode_menu stops ticking and the watchdog cannot fire. */
+    if (sGbV4OnlineMatchRequested == 3) {
+        sGbV4OnlineLaunchWaitTicks += updateRate;
+        if (sGbV4OnlineLaunchWaitTicks > 300) {
+            sGbV4OnlineLaunchWaitTicks = 0;
+            sGbV4OnlineMatchRequested = 0;
+            sGbV4OnlineFinishedEpoch = snap.match_epoch;
+            sGbV4OnlineFlow = GBV4_ONLINE_FLOW_LOBBY;
+            transition_end();
+            transition_begin(&sMenuTransitionFadeOut);
+            gb_v4_online_end_race();
+            snprintf(sGbV4OnlineNotice, sizeof(sGbV4OnlineNotice),
+                     "ERROR AL INICIAR: SINCRONIZACION AGOTADA");
+        }
+    } else {
+        sGbV4OnlineLaunchWaitTicks = 0;
     }
 
     gb_v4_online_lobby_render(&snap);
@@ -13941,7 +13991,7 @@ s32 menu_track_select_loop(s32 updateRate) {
     if (gTrackmenuType >= TRACKMENU_TYPE_LOAD_LEVEL) {
 #if defined(__ANDROID__)
         if (sGbV4OnlineFlow == GBV4_ONLINE_FLOW_TRACK) {
-            sGbV4OnlineTrackId = gTrackIdForPreview;
+            sGbV4OnlineTrackId = gb_v4_online_sanitize_track(gTrackIdForPreview);
             sGbV4OnlineVehicleId = gPlayerSelectVehicle[PLAYER_ONE];
             gb_v4_online_set_track((u16)sGbV4OnlineTrackId);
             gb_v4_online_set_vehicle((u8)sGbV4OnlineVehicleId);

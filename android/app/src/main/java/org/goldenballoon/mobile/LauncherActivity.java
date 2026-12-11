@@ -16,8 +16,16 @@ import java.util.zip.*;
 public final class LauncherActivity extends Activity {
     private static final int PICK_ROM = 10;
     private static final int PICK_SAVES = 11;
+    private static final int SCAN_ROM_FOLDER = 12;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private TextView status;
+    private LinearLayout romScanPanel, romVersionChips, romScanList;
+    private TextView romScanSummary;
+    private final java.util.List<RomCandidate> romCandidates=new java.util.ArrayList<>();
+    private static final class RomCandidate {
+        final String name; final Uri uri; final String build;
+        RomCandidate(String name,Uri uri,String build){this.name=name;this.uri=uri;this.build=build;}
+    }
     private Button play, select;
     private boolean busy;
     static native String nativeValidate(String path);
@@ -25,7 +33,7 @@ public final class LauncherActivity extends Activity {
     private ProgressBar bootProgress;
     private ProbeClient probe;
     private boolean forceSafe;
-    // 0 = automatic, 1 = standard OpenGL ES, 2 = Super Lite.
+    // 0 = automatic, 1 = standard OpenGL ES, 2 = Super Lite, 3 = gama baja.
     private int requestedProfile;
     private String lastFailure="";
     private boolean crashReportCreated;
@@ -83,17 +91,17 @@ public final class LauncherActivity extends Activity {
         LinearLayout choices=GoldUi.panel(box);
         requestedProfile = readGraphicsProfile();
         Spinner profile=new Spinner(this);
-        profile.setAdapter(MobileUi.choices(this,new String[]{"Gráficos · Automático","Gráficos · OpenGL normal","Gráficos · Super Lite"}));
+        profile.setAdapter(MobileUi.choices(this,new String[]{"Gráficos · Automático","Gráficos · OpenGL normal","Gráficos · Super Lite","Gráficos para gama baja"}));
         profile.setSelection(requestedProfile);
         profile.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(android.widget.AdapterView<?> p){}
             public void onItemSelected(android.widget.AdapterView<?> p,android.view.View v,int pos,long id){
-                requestedProfile=Math.max(0,Math.min(2,pos));
+                requestedProfile=Math.max(0,Math.min(3,pos));
                 launcherPrefs().edit().putInt("graphicsProfile",requestedProfile).apply();
             }
         });
         choices.addView(profile);
-        MobileUi.text(choices,"Automático ajusta el perfil a las capacidades detectadas. OpenGL normal conserva la calidad estándar. Super Lite prioriza memoria y estabilidad en dispositivos modestos.",14);
+        MobileUi.text(choices,"Automático ajusta el perfil a las capacidades detectadas. OpenGL normal conserva la calidad estándar. Super Lite prioriza memoria y estabilidad en dispositivos modestos. Gráficos para gama baja es el perfil más ligero y pixelado: pensado para dispositivos reales de gama baja (32 bits, 2 GB de RAM y GPU débil).",14);
 
         // A visible, compact requirement card prevents unsupported or pirated-image
         // expectations before the user reaches the import picker.
@@ -114,14 +122,14 @@ public final class LauncherActivity extends Activity {
         LinearLayout romCopy = new LinearLayout(this);
         romCopy.setOrientation(LinearLayout.VERTICAL);
         romRequirementRow.addView(romCopy, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView romTitle = MobileUi.text(romCopy,"ROM PROPIA Y VERSIONES ADMITIDAS",14);
+        TextView romTitle = MobileUi.text(romCopy,"NECESITAS TU COPIA LEGÍTIMA DE CONSOLA",14);
         romTitle.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         romTitle.setTextColor(MobileUi.TEXT);
         romTitle.setPadding(0,MobileUi.dp(this,2),0,MobileUi.dp(this,3));
         TextView romDetails = MobileUi.text(romCopy,
-            "Usa únicamente una ROM obtenida legalmente desde una copia que tengas derecho a usar conforme a la ley local. Golden Balloon no incluye ni distribuye ROMs.\n" +
-            "Compatibles: US 1.0 (NTSC-U Rev 0), US 1.1 (NTSC-U Rev 1) y Europea 1.1 (PAL Rev 1), imagen limpia sin cabecera de exactamente 12 MiB (12.582.912 bytes), en .z64, .v64 o .n64.\n" +
-            "Japón, Europea 1.0, otras revisiones y copias modificadas o dañadas no están admitidas. Los mods Legacy se aplican sobre la ROM US limpia y verificada que esté importada; un rom-base.json explícito debe coincidir con esa revisión. US 1.0 se limita a juego local/offline y mods compatibles; el multijugador por Internet sigue limitado a US 1.1 y Europea 1.1.", 12);
+            "Golden Balloon no incluye ni distribuye ROMs. Necesitas una copia legítima de tu propia consola: la imagen extraída de tu cartucho original de Nintendo 64, de la versión que quieras usar. Sin tu copia legítima de esa versión, esa versión no se puede jugar ni usar como base de mods.\n" +
+            "Versiones admitidas de tu copia legítima: US 1.0 (NTSC-U Rev 0), US 1.1 (NTSC-U Rev 1) y Europea 1.1 (PAL Rev 1), imagen limpia sin cabecera de exactamente 12 MiB (12.582.912 bytes), en .z64, .v64 o .n64. Cada versión que importes o encuentres escaneando queda guardada en tu biblioteca de ROMs.\n" +
+            "Japón, Europea 1.0, otras revisiones y copias modificadas o dañadas no están admitidas. Los mods Legacy se aplican sobre la copia legítima limpia y verificada de la versión exacta que declara cada mod. US 1.0 se limita a juego local/offline y mods compatibles; el multijugador por Internet sigue limitado a US 1.1 y Europea 1.1.", 12);
         romDetails.setTextColor(MobileUi.MUTED);
         romDetails.setLineSpacing(MobileUi.dp(this,2),1.0f);
         romDetails.setPadding(0,0,0,MobileUi.dp(this,2));
@@ -134,6 +142,23 @@ public final class LauncherActivity extends Activity {
         updates.setCompoundDrawablesWithIntrinsicBounds(null,getDrawable(R.drawable.ic_tab_update),null,null);
         updates.setCompoundDrawablePadding(MobileUi.dp(this,3));
         equalButtons(actions);
+        Button scanRom=GoldUi.button(box,"🔎  BUSCAR ROM EN EL ALMACENAMIENTO",false,()->{
+            cancelAutoStart();
+            Intent tree=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            try{startActivityForResult(tree,SCAN_ROM_FOLDER);}
+            catch(android.content.ActivityNotFoundException ex){statusSafeSet("No hay un selector de carpetas disponible.");}
+        });
+        scanRom.setTextSize(14);
+        MobileUi.text(box,"Elige la carpeta donde guardas la copia legítima extraída de tu consola (por ejemplo Descargas). Se buscan archivos .z64/.v64/.n64 de 12 MiB y cada uno se identifica por su huella: US 1.0, US 1.1 o Europea 1.1. Luego eliges la versión que quieras usar.",12).setTextColor(MobileUi.MUTED);
+        romScanPanel=GoldUi.panel(box);
+        romScanPanel.setVisibility(android.view.View.GONE);
+        TextView scanTitle=MobileUi.text(romScanPanel,"ROMs encontradas · elige versión",15);
+        scanTitle.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        romVersionChips=new LinearLayout(this);romVersionChips.setOrientation(LinearLayout.HORIZONTAL);
+        romScanPanel.addView(romVersionChips,new LinearLayout.LayoutParams(-1,-2));
+        romScanSummary=MobileUi.text(romScanPanel,"",12);romScanSummary.setTextColor(MobileUi.MUTED);
+        romScanList=MobileUi.column(this);romScanList.setPadding(0,0,0,0);
+        romScanPanel.addView(romScanList,new LinearLayout.LayoutParams(-1,-2));
         Switch quickStart = new Switch(this);
         quickStart.setText("Inicio rápido · omitir logos y conservar música del título");
         quickStart.setTextColor(MobileUi.TEXT);
@@ -252,7 +277,7 @@ public final class LauncherActivity extends Activity {
     private SharedPreferences launcherPrefs(){return getSharedPreferences("launcher-v311",MODE_PRIVATE);}
     private int readGraphicsProfile(){
         SharedPreferences p=launcherPrefs();
-        if(p.contains("graphicsProfile"))return Math.max(0,Math.min(2,p.getInt("graphicsProfile",0)));
+        if(p.contains("graphicsProfile"))return Math.max(0,Math.min(3,p.getInt("graphicsProfile",0)));
         // V4.2 had separate renderer and performance selectors. Treat old renderer
         // values (including Vulkan=2) as OpenGL Auto; migrate old ultra-low mode to Super Lite.
         int legacy=p.getInt("profile",0);
@@ -331,6 +356,7 @@ public final class LauncherActivity extends Activity {
         final int request = ++romStatusGeneration;
         io.execute(() -> {
             String build = LegacyModManager.selectedRomBuild(LauncherActivity.this);
+            LegacyModManager.storeRomInLibrary(LauncherActivity.this,rom(),LegacyModManager.identifyCleanRom(rom()));
             runOnUiThread(() -> {
                 if (request != romStatusGeneration || busy || isFinishing()) return;
                 showRomStatus(build);
@@ -356,6 +382,11 @@ public final class LauncherActivity extends Activity {
             });
             return;
         }
+        if(request==SCAN_ROM_FOLDER){
+            if(result!=RESULT_OK||data==null||data.getData()==null)return;
+            scanRomTree(data.getData());
+            return;
+        }
         if (request != PICK_ROM || result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData(); busy = true; romStatusGeneration++; refresh(); status.setText("Copiando y verificando la ROM…");
         io.execute(() -> {
@@ -374,12 +405,213 @@ public final class LauncherActivity extends Activity {
                     probe=new ProbeClient(this,args,new ProbeClient.Listener(){
                         public void stage(int p,String t){startup.update(p,t);}
                         public void failed(String t){temp.delete();fail(new IOException(t));}
-                        public void done(android.os.Bundle data){String verifiedBuild=data.getString("romBuild", "");io.execute(()->{try{Files.move(temp.toPath(),rom().toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);runOnUiThread(()->{busy=false;bootProgress.setProgress(100);showRomStatus(verifiedBuild);refresh();});}catch(Exception e){runOnUiThread(()->fail(e));}});}
+                        public void done(android.os.Bundle data){String verifiedBuild=data.getString("romBuild", "");io.execute(()->{try{Files.move(temp.toPath(),rom().toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);LegacyModManager.storeRomInLibrary(LauncherActivity.this,rom(),LegacyModManager.identifyCleanRom(rom()));runOnUiThread(()->{busy=false;bootProgress.setProgress(100);showRomStatus(verifiedBuild);refresh();});}catch(Exception e){runOnUiThread(()->fail(e));}});}
                     });probe.start();
                 });
             } catch (Exception ex) { temp.delete(); runOnUiThread(() -> fail(ex)); }
         });
     }
+    /** Walk the picked folder, fingerprint every 12 MiB ROM candidate. */
+    private void scanRomTree(Uri treeUri){
+        busy=true;refresh();statusSafeSet("Buscando ROMs en la carpeta elegida…");
+        if(romScanPanel!=null){romScanPanel.setVisibility(android.view.View.VISIBLE);
+            romScanSummary.setText("Escaneando y verificando huellas…");romScanList.removeAllViews();romVersionChips.removeAllViews();}
+        io.execute(()->{
+            java.util.List<RomCandidate> found=new java.util.ArrayList<>();
+            try{
+                String rootId=android.provider.DocumentsContract.getTreeDocumentId(treeUri);
+                scanRomChildren(treeUri,rootId,0,found);
+            }catch(Exception ignored){}
+            runOnUiThread(()->{
+                busy=false;refresh();
+                romCandidates.clear();romCandidates.addAll(found);
+                renderRomScanResults();
+                long admitted=0;for(RomCandidate c:found)if(c.build!=null)admitted++;
+                statusSafeSet(found.isEmpty()
+                    ? "No se encontraron ROMs .z64/.v64/.n64 de 12 MiB en esa carpeta."
+                    : "ROMs encontradas: "+found.size()+" · versiones admitidas: "+admitted+". Elige la versión que quieras usar.");
+            });
+        });
+    }
+
+    private void scanRomChildren(Uri treeUri,String parentId,int depth,java.util.List<RomCandidate> found){
+        if(depth>5||found.size()>=40)return;
+        Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(treeUri,parentId);
+        String[] columns={android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
+            android.provider.DocumentsContract.Document.COLUMN_SIZE};
+        try(android.database.Cursor c=getContentResolver().query(children,columns,null,null,null)){
+            if(c==null)return;
+            while(c.moveToNext()&&found.size()<40){
+                String docId=c.getString(0);String name=c.getString(1);String mime=c.getString(2);
+                long size=c.isNull(3)?-1L:c.getLong(3);
+                if(docId==null||name==null)continue;
+                if(android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){
+                    scanRomChildren(treeUri,docId,depth+1,found);
+                }else{
+                    String lower=name.toLowerCase(java.util.Locale.ROOT);
+                    boolean romName=lower.endsWith(".z64")||lower.endsWith(".v64")||lower.endsWith(".n64");
+                    if(!romName)continue;
+                    if(size>0&&size!=12582912L)continue;
+                    Uri docUri=android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri,docId);
+                    String build=identifyRomDocument(docUri);
+                    found.add(new RomCandidate(name,docUri,build));
+                }
+            }
+        }catch(RuntimeException ignored){}
+    }
+
+    /** Copy a candidate to cache and fingerprint it; null build = not admitted. */
+    private String identifyRomDocument(Uri uri){
+        File temp=new File(getCacheDir(),"rom-scan.tmp");
+        try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(temp)){
+            if(in==null)return null;
+            byte[] b=new byte[65536];int n;long total=0;
+            while((n=in.read(b))!=-1){total+=n;if(total>12582912L)return null;out.write(b,0,n);}
+            out.getFD().sync();
+            if(total!=12582912L)return null;
+            String build=LegacyModManager.identifyCleanRom(temp);
+            if(build!=null)LegacyModManager.storeRomInLibrary(this,temp,build);
+            return build;
+        }catch(IOException ex){return null;}
+        finally{temp.delete();}
+    }
+
+    private String romBuildShortLabel(String build){
+        if(RomBuildInfo.US10.equals(build))return "US 1.0";
+        if(RomBuildInfo.US11.equals(build))return "US 1.1";
+        if(RomBuildInfo.EU11.equals(build))return "EU 1.1";
+        return "No admitida";
+    }
+
+    /** Version selector chips + one row per ROM found in storage. */
+    private void renderRomScanResults(){
+        if(romScanPanel==null)return;
+        romScanPanel.setVisibility(android.view.View.VISIBLE);
+        romVersionChips.removeAllViews();romScanList.removeAllViews();
+        String currentBuild=LegacyModManager.selectedRomBuild(this);
+        String[] builds={RomBuildInfo.US10,RomBuildInfo.US11,RomBuildInfo.EU11};
+        java.util.Set<String> stored=LegacyModManager.storedRomBuilds(this);
+        for(String build:builds){
+            RomCandidate first=null;int count=0;
+            for(RomCandidate c:romCandidates)if(build.equals(c.build)){count++;if(first==null)first=c;}
+            final RomCandidate target=first;
+            boolean inLibrary=stored.contains(build);
+            boolean isCurrent=build.equals(currentBuild)&&rom().isFile();
+            Button chip=new Button(this);chip.setAllCaps(false);
+            chip.setText(romBuildShortLabel(build)+(count>0?" · "+count:inLibrary?" · guardada":" · —")+(isCurrent?" ✓":""));
+            chip.setTextSize(12);chip.setMinWidth(0);chip.setMinimumWidth(0);chip.setMinHeight(0);chip.setElevation(0);
+            chip.setGravity(Gravity.CENTER);
+            boolean selectable=target!=null||inLibrary;
+            chip.setBackground(MobileUi.rounded(isCurrent?MobileUi.ACCENT:selectable?MobileUi.CARD:0xff141c2b));
+            chip.setTextColor(isCurrent?MobileUi.BACK:selectable?MobileUi.TEXT:MobileUi.MUTED);
+            chip.setEnabled(selectable&&!isCurrent);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,MobileUi.dp(this,42),1);
+            lp.leftMargin=MobileUi.dp(this,2);lp.rightMargin=MobileUi.dp(this,2);
+            chip.setLayoutParams(lp);
+            MobileUi.pressable(chip);
+            if(target!=null)chip.setOnClickListener(v->selectScannedRom(target));
+            else if(inLibrary)chip.setOnClickListener(v->selectLibraryRom(build));
+            romVersionChips.addView(chip);
+        }
+        long admitted=0;for(RomCandidate c:romCandidates)if(c.build!=null)admitted++;
+        romScanSummary.setText(romCandidates.isEmpty()
+            ? "Sin ROMs de 12 MiB en esa carpeta. Prueba con la carpeta donde guardas tus copias."
+            : "Encontradas "+romCandidates.size()+" · admitidas "+admitted+" · en uso: "
+                +(rom().isFile()?RomBuildInfo.romLabel(currentBuild):"ninguna todavía")
+                +". Toca una versión o «Usar esta ROM».");
+        int index=0;
+        for(RomCandidate candidate:romCandidates){
+            LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            romScanList.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            LinearLayout details=MobileUi.column(this);details.setPadding(0,MobileUi.dp(this,4),MobileUi.dp(this,8),MobileUi.dp(this,4));
+            row.addView(details,new LinearLayout.LayoutParams(0,-2,1f));
+            TextView name=MobileUi.text(details,candidate.name,13);
+            name.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            name.setPadding(0,0,0,0);
+            TextView badge=MobileUi.text(details,candidate.build!=null
+                ? "✓ "+RomBuildInfo.romLabel(candidate.build)
+                : "✕ No es una ROM limpia admitida (US 1.0 / US 1.1 / EU 1.1 de 12 MiB)",11);
+            badge.setPadding(0,0,0,0);
+            badge.setTextColor(candidate.build!=null?0xff86efac:0xffffb4b4);
+            Button use=GoldUi.button(row,candidate.build!=null?"Usar esta ROM":"No admitida",candidate.build!=null,
+                ()->selectScannedRom(candidate));
+            use.setTextSize(11);use.setMinWidth(0);use.setMinimumWidth(0);
+            use.setLayoutParams(new LinearLayout.LayoutParams(MobileUi.dp(this,118),MobileUi.dp(this,44)));
+            use.setEnabled(candidate.build!=null);
+            MobileUi.enter(row,index++);
+        }
+        MobileUi.enter(romScanPanel,0);
+    }
+
+    /** Make a scanned ROM the active game.rom (original file untouched). */
+    private void selectScannedRom(RomCandidate candidate){
+        if(candidate==null||candidate.build==null||busy)return;
+        cancelAutoStart();busy=true;romStatusGeneration++;refresh();
+        statusSafeSet("Copiando y verificando "+candidate.name+"…");
+        io.execute(()->{
+            File temp=new File(getFilesDir(),"import.tmp");
+            try{
+                try(InputStream in=getContentResolver().openInputStream(candidate.uri);
+                    FileOutputStream out=new FileOutputStream(temp)){
+                    if(in==null)throw new IOException("No se pudo leer la ROM elegida.");
+                    byte[] b=new byte[65536];int n;long total=0;
+                    while((n=in.read(b))!=-1){total+=n;if(total>12582912L)throw new IOException("La ROM supera 12 MiB.");out.write(b,0,n);}
+                    out.getFD().sync();
+                    if(total!=12582912L)throw new IOException("La ROM no mide exactamente 12 MiB.");
+                }
+                String build=LegacyModManager.identifyCleanRom(temp);
+                if(build==null)throw new IOException("La huella no coincide con US 1.0, US 1.1 ni EU 1.1 limpias.");
+                Files.move(temp.toPath(),rom().toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+                LegacyModManager.storeRomInLibrary(this,rom(),build);
+                boolean legacyWasActive=LegacyModManager.activeRom(this)!=null;
+                if(legacyWasActive)LegacyModManager.deactivate(this);
+                runOnUiThread(()->{
+                    busy=false;showRomStatus(build);refresh();renderRomScanResults();
+                    statusSafeSet("ROM activa: "+RomBuildInfo.romLabel(build)
+                        +(legacyWasActive?" · Legacy desactivado al cambiar de ROM base.":"")
+                        +" Pulsa INICIAR JUEGO.");
+                });
+            }catch(Exception ex){
+                temp.delete();
+                runOnUiThread(()->fail(ex));
+            }
+        });
+    }
+
+    /** Activate a ROM version already kept in the library. */
+    private void selectLibraryRom(String build){
+        if(busy)return;
+        cancelAutoStart();busy=true;romStatusGeneration++;refresh();
+        statusSafeSet("Activando ROM "+romBuildShortLabel(build)+" desde la biblioteca…");
+        io.execute(()->{
+            try{
+                File library=LegacyModManager.libraryRom(this,build);
+                if(library==null)throw new IOException("Esa versión ya no está verificada en la biblioteca; vuelve a buscarla en el almacenamiento.");
+                File temp=new File(getFilesDir(),"import.tmp");
+                try(InputStream in=new FileInputStream(library);FileOutputStream out=new FileOutputStream(temp)){
+                    byte[] b=new byte[65536];int n;
+                    while((n=in.read(b))!=-1)out.write(b,0,n);
+                    out.getFD().sync();
+                }
+                if(!build.equals(LegacyModManager.identifyCleanRom(temp))){temp.delete();throw new IOException("La copia guardada no superó la verificación de huella.");}
+                Files.move(temp.toPath(),rom().toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+                boolean legacyWasActive=LegacyModManager.activeRom(this)!=null;
+                if(legacyWasActive)LegacyModManager.deactivate(this);
+                runOnUiThread(()->{
+                    busy=false;showRomStatus(build);refresh();renderRomScanResults();
+                    statusSafeSet("ROM activa: "+RomBuildInfo.romLabel(build)
+                        +(legacyWasActive?" · Legacy desactivado al cambiar de ROM base.":"")
+                        +" Pulsa INICIAR JUEGO.");
+                });
+            }catch(Exception ex){
+                runOnUiThread(()->fail(ex));
+            }
+        });
+    }
+
     private void validateAndPlay() {
         cancelAutoStart();
         if(busy)return;
@@ -387,25 +619,26 @@ public final class LauncherActivity extends Activity {
         org.json.JSONObject old=BootState.read(this);
         if(BootState.alive(this,old.optInt("pid",-1))){startActivity(new Intent(this,GameActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));return;}
         busy=true;refresh();bootProgress.setProgress(0);status.setText("Preparando comprobaciones…");
-        android.os.Bundle args=new android.os.Bundle();args.putString("rom",rom().getAbsolutePath());args.putBoolean("graphics",true);args.putBoolean("safe",forceSafe||requestedProfile==2);args.putInt("profile",requestedProfile);
+        android.os.Bundle args=new android.os.Bundle();args.putString("rom",rom().getAbsolutePath());args.putBoolean("graphics",true);args.putBoolean("safe",forceSafe||requestedProfile>=2);args.putInt("profile",requestedProfile);
         probe=new ProbeClient(this,args,new ProbeClient.Listener(){
             public void stage(int p,String t){startup.update(p,t);BootState.write(LauncherActivity.this,t,p,0,false);}
             public void failed(String t){lastFailure=t;BootState.write(LauncherActivity.this,t,bootProgress.getProgress(),0,false);fail(new IOException(t));}
             public void done(android.os.Bundle data){
                 int detected=data.getInt("tier",0);
-                int tier=forceSafe||requestedProfile==2?2:(requestedProfile==1?0:detected);
+                int tier=requestedProfile==3?3:(forceSafe||requestedProfile==2?2:(requestedProfile==1?0:detected));
                 forceSafe=false;
-                String profileName=requestedProfile==2?"Super Lite":requestedProfile==1?"OpenGL normal":(tier==2?"Automático · Super Lite":tier==1?"Automático · ligero":"Automático · estándar");
+                String profileName=requestedProfile==3?"Gráficos para gama baja":requestedProfile==2?"Super Lite":requestedProfile==1?"OpenGL normal":(tier==2?"Automático · Super Lite":tier==1?"Automático · ligero":"Automático · estándar");
                 String gpu=data.getString("gpu","OpenGL ES verificado");
                 String romBuild=data.getString("romBuild", "");
                 showRomStatus(romBuild);
                 systemInfo.setText(RomBuildInfo.romLabel(romBuild)+"\n"+RomBuildInfo.engineLabel(romBuild)+"\n"+gpu+"\nMemoria disponible: "+data.getLong("available")/1048576+" MiB\nPerfil aplicado: "+profileName);
                 status.setText(gpu+"\nPreparando el motor OpenGL ES…");
                 BootState.write(LauncherActivity.this,"Comprobación OpenGL ES completada; preparando motor",48,0,false);
+                if(requestedProfile==3)applyLowEndVideoConfig();
                 busy=false;refresh();
                 startActivity(new Intent(LauncherActivity.this,GameActivity.class)
                     .putExtra("automaticProfile",requestedProfile==0)
-                    .putExtra("fpsCeiling",requestedProfile==1?60:data.getInt("fpsCeiling",30))
+                    .putExtra("fpsCeiling",requestedProfile==3?30:requestedProfile==1?60:data.getInt("fpsCeiling",30))
                     .putExtra("glesMinor",data.getInt("glesMinor",0))
                     .putExtra("glesDepth",data.getInt("glesDepth",16))
                     .putExtra("compatTier",tier)
@@ -414,6 +647,55 @@ public final class LauncherActivity extends Activity {
             }
         });probe.start();
     }
+    /**
+     * "Gráficos para gama baja" rendering optimization, written into the
+     * engine's video.ini before it starts so a real low-end device (32-bit,
+     * 2 GB RAM, weak GPU) never renders the heavy path even once: minimum
+     * internal scale, classic 4:3 (far fewer pixels than widescreen), no
+     * MSAA/effects/interpolation/shadows, reduced draw distance, 30 FPS.
+     * Only the listed keys change; every other setting is preserved.
+     */
+    private void applyLowEndVideoConfig(){
+        String[][] values={
+            {"Video","Mode","pure"},{"Video","Aspect","4:3"},{"Video","RenderScale","0.5"},
+            {"Video","MSAA","0"},{"Video","AnisotropicFiltering","1"},{"Video","Mipmaps","0"},
+            {"Video","RemasterFX","0"},{"Video","WorldShadows","off"},{"Video","HighResolutionText","0"},
+            {"Video","WidescreenHUD","0"},{"Video","FrameLimit","30"},{"Video","MotionSmoothing","off"},
+            {"Enhancements","DrawDistance","70"},{"Enhancements","LodBias","0"}};
+        File ini=new File(getFilesDir(),"video.ini");
+        try{
+            java.util.List<String> lines=new java.util.ArrayList<>();
+            if(ini.isFile())lines.addAll(Files.readAllLines(ini.toPath(),java.nio.charset.StandardCharsets.UTF_8));
+            java.util.Set<String> done=new java.util.HashSet<>();
+            String section="";
+            for(int i=0;i<lines.size();i++){
+                String trimmed=lines.get(i).trim();
+                if(trimmed.startsWith("[")&&trimmed.contains("]")){
+                    section=trimmed.substring(1,trimmed.indexOf(']')).trim();
+                    continue;
+                }
+                int eq=trimmed.indexOf('=');
+                if(eq<=0)continue;
+                String key=trimmed.substring(0,eq).trim();
+                for(String[] v:values){
+                    if(v[0].equals(section)&&v[1].equals(key)){
+                        lines.set(i,v[1]+"="+v[2]);
+                        done.add(v[0]+"."+v[1]);
+                    }
+                }
+            }
+            String currentSection=null;
+            for(String[] v:values){
+                if(done.contains(v[0]+"."+v[1]))continue;
+                if(!v[0].equals(currentSection)){lines.add("["+v[0]+"]");currentSection=v[0];}
+                lines.add(v[1]+"="+v[2]);
+            }
+            File tmp=new File(getFilesDir(),"video.ini.gb-tmp");
+            Files.write(tmp.toPath(),lines,java.nio.charset.StandardCharsets.UTF_8);
+            Files.move(tmp.toPath(),ini.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        }catch(Exception ignored){}
+    }
+
     @Override protected void onResume(){super.onResume();if(status==null)return;
         if(CrashDiagnostics.inspectPrevious(this)) showCrashReportDialog();
         org.json.JSONObject state=BootState.read(this);
@@ -424,14 +706,95 @@ public final class LauncherActivity extends Activity {
     }
     private static final String TELEGRAM_INVITE = "https://t.me/+AFYCEa7Un2VlOWZh";
 
+    /** Modern crash-report sheet: summary first, full internal log below. */
     private void showCrashReportDialog() {
-        new AlertDialog.Builder(this)
-            .setTitle("Golden Balloon se cerró inesperadamente")
-            .setMessage(CrashDiagnostics.reportPreview(this, 5600) + "\n\nPuedes adjuntar el ZIP de registros en Telegram. Android solo proporciona el motivo exacto cuando el sistema lo conserva.")
-            .setPositiveButton("Enviar registros a Telegram", (d,w) -> export(false, true))
-            .setNegativeButton("Compartir registros…", (d,w) -> export(false, false))
-            .setNeutralButton("Cerrar", (d,w) -> {})
-            .show();
+        Dialog dialog=new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout root=MobileUi.column(this);
+        root.setBackground(MobileUi.panel(this,MobileUi.BACK));
+        root.setPadding(MobileUi.dp(this,18),MobileUi.dp(this,16),MobileUi.dp(this,18),MobileUi.dp(this,14));
+        TextView title=MobileUi.text(root,"⚠  Golden Balloon se cerró inesperadamente",19);
+        title.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));
+        title.setTextColor(0xffffb4b4);title.setPadding(0,0,0,MobileUi.dp(this,2));
+        TextView subtitle=MobileUi.text(root,"Informe interno de diagnóstico · se guarda solo en la app y el próximo cierre lo reemplaza. No se crea ningún archivo en Descargas.",12);
+        subtitle.setTextColor(MobileUi.MUTED);subtitle.setPadding(0,0,0,MobileUi.dp(this,10));
+        LinearLayout card=GoldUi.panel(root);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
+        TextView report=new TextView(this);
+        report.setText(CrashDiagnostics.reportPreview(this,12000));
+        report.setTextColor(MobileUi.TEXT);report.setTextSize(11);
+        report.setTypeface(Typeface.MONOSPACE);
+        report.setTextIsSelectable(true);
+        scroll.addView(report,new ScrollView.LayoutParams(-1,-2));
+        card.addView(scroll,new LinearLayout.LayoutParams(-1,MobileUi.dp(this,300)));
+        TextView hint=MobileUi.text(root,"Al compartir se incluye el ZIP completo: renderizado/GPU, rendimiento, eventos, cierre y glitches. Android solo proporciona el motivo exacto cuando el sistema lo conserva.",11);
+        hint.setTextColor(MobileUi.MUTED);hint.setPadding(0,MobileUi.dp(this,8),0,MobileUi.dp(this,10));
+        LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
+        root.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+        Button telegram=GoldUi.button(actions,"Enviar a Telegram",true,()->{dialog.dismiss();export(false,true);});
+        telegram.setTextSize(13);
+        Button share=GoldUi.button(actions,"Compartir registros…",false,()->{dialog.dismiss();export(false,false);});
+        share.setTextSize(13);
+        Button close=GoldUi.button(actions,"Cerrar",false,dialog::dismiss);
+        close.setTextSize(13);
+        equalButtons(actions);
+        dialog.setContentView(root);
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            int w=(int)(getResources().getDisplayMetrics().widthPixels*0.94f);
+            dialog.getWindow().setLayout(w,-2);
+        }
+        dialog.show();
+        MobileUi.enter(root,0);
+    }
+
+    /** Render / performance / close / glitch summary bundled into the log ZIP. */
+    private String performanceSummary(){
+        StringBuilder out=new StringBuilder();
+        out.append("Golden Balloon — resumen de renderizado, rendimiento y cierre\n");
+        out.append("Generado: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z",java.util.Locale.ROOT).format(new java.util.Date())).append('\n');
+        out.append("Versión: V4.9 (versionCode 40900)\n");
+        out.append("Dispositivo: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
+           .append(" · Android ").append(android.os.Build.VERSION.RELEASE).append(" / API ").append(android.os.Build.VERSION.SDK_INT).append('\n');
+        String[] profiles={"Automático","OpenGL normal","Super Lite","Gráficos para gama baja"};
+        out.append("Perfil gráfico elegido: ").append(profiles[Math.max(0,Math.min(3,requestedProfile))]).append('\n');
+        android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
+        out.append("Pantalla: ").append(dm.widthPixels).append('x').append(dm.heightPixels)
+           .append(" · densidad ").append(dm.densityDpi).append(" dpi\n");
+        try{
+            android.view.Display display=getWindowManager().getDefaultDisplay();
+            out.append("Refresco de pantalla: ").append(String.format(java.util.Locale.ROOT,"%.1f",display.getRefreshRate())).append(" Hz\n");
+        }catch(Exception ignored){}
+        android.app.ActivityManager am=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
+        if(am!=null){
+            android.app.ActivityManager.MemoryInfo mi=new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            out.append("Memoria total: ").append(mi.totalMem/1048576L).append(" MiB · disponible: ")
+               .append(mi.availMem/1048576L).append(" MiB · presión baja: ").append(mi.lowMemory).append('\n');
+            out.append("Heap Java máximo: ").append(Runtime.getRuntime().maxMemory()/1048576L).append(" MiB\n");
+        }
+        String build=LegacyModManager.selectedRomBuild(this);
+        out.append("ROM activa: ").append(rom().isFile()?RomBuildInfo.romLabel(build):"ninguna").append('\n');
+        out.append("ROMs en biblioteca: ").append(LegacyModManager.storedRomBuilds(this)).append('\n');
+        out.append("Legacy activo: ").append(LegacyModManager.activeRom(this)!=null).append('\n');
+        out.append("\n— Renderizado/GPU (probe) —\n");
+        appendFileTail(out,new File(getFilesDir(),"probe-report.txt"),4000);
+        out.append("\n— Última sesión del motor (cola de session.log: FPS, glitches, cierre) —\n");
+        appendFileTail(out,new File(getFilesDir(),"session.log"),12000);
+        out.append("\n— Eventos de cierre/glitch —\n");
+        appendFileTail(out,new File(getFilesDir(),"crash-events.log"),6000);
+        return out.toString();
+    }
+
+    private void appendFileTail(StringBuilder out,File file,int maxChars){
+        if(!file.isFile()){out.append("(sin datos todavía)\n");return;}
+        try{
+            byte[] bytes=Files.readAllBytes(file.toPath());
+            String text=new String(bytes,java.nio.charset.StandardCharsets.UTF_8);
+            if(text.length()>maxChars)text="…(recortado)…\n"+text.substring(text.length()-maxChars);
+            out.append(text);
+            if(!text.endsWith("\n"))out.append('\n');
+        }catch(Exception ex){out.append("(no se pudo leer: ").append(ex.getMessage()).append(")\n");}
     }
 
     private void export(boolean saves) { export(saves, false); }
@@ -444,6 +807,9 @@ public final class LauncherActivity extends Activity {
                     try(FileOutputStream output=new FileOutputStream(out)){new SaveDataManager(this).exportZip(output);}
                 }else{
                     try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(out))) {
+                        z.putNextEntry(new ZipEntry("rendimiento-render-cierre.txt"));
+                        z.write(performanceSummary().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        z.closeEntry();
                         for (String n : new String[]{"session.log", "boot-state.json", "probe-report.txt", "crash-session.json", "crash-events.log", "crash-report-latest.txt", "crash-exception-latest.txt", "crash-native-trace.pb"}) zipFile(z, new File(this.getFilesDir(), n), n);
                     }
                 }
@@ -453,7 +819,7 @@ public final class LauncherActivity extends Activity {
                         .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     send.setClipData(android.content.ClipData.newUri(getContentResolver(), "Golden Balloon logs", uri));
                     if (telegram && !saves) {
-                        send.putExtra(Intent.EXTRA_TEXT, "Diagnóstico Golden Balloon V4.6\nDispositivo: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+                        send.putExtra(Intent.EXTRA_TEXT, "Diagnóstico Golden Balloon V4.9\nDispositivo: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
                             " · Android " + android.os.Build.VERSION.RELEASE + "\nCanal de soporte: " + TELEGRAM_INVITE +
                             "\nAdjunto el ZIP de diagnóstico. Incluye información técnica del dispositivo y del proceso.");
                         send.setPackage("org.telegram.messenger");

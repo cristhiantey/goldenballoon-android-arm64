@@ -12,9 +12,9 @@ def test_patch15_build_metadata_and_version_identity():
     packager = read("tools/android/package_sdk.py")
     assert "GB_VERSION_CODE:-40736" in build
     assert "GB_VERSION_CODE <= 40735" in build
-    assert "os.environ.get('GB_VERSION_CODE','40800')" in packager
-    assert "int(version_code) <= 40799" in packager
-    assert "GB_VERSION_NAME','V4.8'" in packager
+    assert "os.environ.get('GB_VERSION_CODE','40900')" in packager
+    assert "int(version_code) <= 40899" in packager
+    assert "GB_VERSION_NAME','V4.9'" in packager
     assert "org.goldenballoon.mobile" in read("android/app/src/main/java/org/goldenballoon/mobile/LauncherActivity.java")
 
 

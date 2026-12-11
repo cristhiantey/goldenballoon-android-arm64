@@ -27,5 +27,5 @@ assert "contentExecutor.execute" in settings and "dismissed || generation!=conte
 assert "GB-content-import" in activity and "game::restartForContentPacks" in settings
 assert "restartAfterContentChange" in activity and "validateAndPlay()" in launcher
 assert "GB_VERSION_CODE:-40736" in build and "GB_VERSION_CODE <= 40735" in build
-assert "GB_VERSION_CODE','40800'" in packager and "GB_VERSION_NAME','V4.8'" in packager
+assert "GB_VERSION_CODE','40900'" in packager and "GB_VERSION_NAME','V4.9'" in packager
 print("PASS: V4.7 patch 40710 large archive streaming, dynamic free-space guard, compatibility report, action buttons and restart flow")

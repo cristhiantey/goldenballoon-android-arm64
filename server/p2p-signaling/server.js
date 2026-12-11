@@ -6,22 +6,17 @@ const PORT = Number(process.env.PORT || 8080);
 const ROOM_TTL_MS = Math.max(60_000, Number(process.env.ROOM_TTL_MS || 30 * 60_000));
 const MAX_BODY = 64 * 1024;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // excludes I/O/0/1
+/* Relay list verified 2026-11-30 by speaking the game's own AemuPostoffice
+ * protocol to every historical entry (LOGIN + group CONNECT -> BSSID reply).
+ * 11 of the 17 were zombies: they accept the TCP connection but never answer
+ * the protocol, which left matched players stuck forever on the native
+ * "ESPERANDO CONFIRMACION DEL RELAY" screen. Only relays that answered
+ * BSSID stay on this list. Re-verify before adding new entries. */
 const DEFAULT_RELAYS = [
-  {name:'BR RELAY SP',host:'jpa36a7.glddns.com',region:'BR'},
-  {name:'PSP BRASIL SP',host:'pspbrasil.duckdns.org',region:'BR'},
-  {name:'BR SPRAWL',host:'brazil-01.sprawl-relay.link',region:'BR'},
-  {name:'NT ARENA BR',host:'ntarena.duckdns.org',region:'BR'},
   {name:'ARENA US',host:'relay-usa.arenaanywhere.site',region:'US'},
-  {name:'PSI-HATE US',host:'psi-hate.com',region:'US'},
   {name:'MGN US',host:'psp.mgn.pub',region:'US'},
-  {name:'SOCOM FR',host:'socom.cc',region:'EU'},
-  {name:'EA HUB FR',host:'eahub.eu',region:'EU'},
-  {name:'ARENA EU',host:'relay.arenaanywhere.site',region:'EU'},
   {name:'GAMES NEXUS IT',host:'adhoc.gamesnexus.ovh',region:'EU'},
   {name:'AEMU TEST DE',host:'185.183.157.234',region:'EU'},
-  {name:'ARENA SA',host:'relay-sa.arenaanywhere.site',region:'SA'},
-  {name:'JEDDAH RELAY',host:'jeddah-relay.ddns.net',region:'MENA'},
-  {name:'ARENA ASIA',host:'relay-asia.arenaanywhere.site',region:'ASIA'},
   {name:'NEKO PSP JP',host:'cat.wjg.jp',region:'JP'},
   {name:'ALPHA ADHOC IN',host:'140.245.237.12',region:'IN'}
 ];
@@ -159,24 +154,25 @@ function rateLimit(req) {
   const now=Date.now();let l=limits.get(ip);if(!l||now-l.start>60_000){l={start:now,n:0};limits.set(ip,l);}l.n++;
   if(l.n>120)throw Object.assign(new Error('rate_limit_exceeded'),{status:429});
 }
-function createRoom({queueKey='',build='4.8',mode='duo',region='auto',maxPlayers=2,relayLatencies=[],romFingerprint='',playerName='Jugador'}={}) {
+function cleanPlayerId(value){const id=String(value||'').trim();return /^[A-Za-z0-9-]{8,64}$/.test(id)?id:'';}
+function createRoom({queueKey='',build='4.9',mode='duo',region='auto',maxPlayers=2,relayLatencies=[],romFingerprint='',playerName='Jugador',playerId=''}={}) {
   const capacity=safeCapacity(maxPlayers);
   const hostLatencies=normalizeRelayLatencies(relayLatencies);
   const fingerprint=normalizeRomFingerprint(romFingerprint);
   const safeRegion=normalizeRegion(region);
   const relay=pickRelay(safeRegion,[hostLatencies],{global:Boolean(queueKey)}),code=newCode(),hostToken=token();
-  const hostPlayer={token:hostToken,role:'host',name:normalizePlayerName(playerName),region:safeRegion,joined:Date.now(),relayLatencies:hostLatencies,romFingerprint:fingerprint};
+  const hostPlayer={token:hostToken,role:'host',id:cleanPlayerId(playerId)||('p-'+hostToken.slice(0,12)),name:normalizePlayerName(playerName),region:safeRegion,joined:Date.now(),relayLatencies:hostLatencies,romFingerprint:fingerprint};
   const room={code,queueKey,build:String(build).slice(0,40),mode:String(mode).slice(0,24),region:safeRegion,maxPlayers:capacity,relay,romFingerprint:fingerprint,
     created:Date.now(),touched:Date.now(),closed:false,players:[hostPlayer],events:[],nextSeq:eventSeq++};
   rooms.set(code,room);tokens.set(hostToken,{room,player:hostPlayer});return {room,player:hostPlayer};
 }
 function roomData(room,player,status) {
-  return {ok:true,status:status|| (room.players.length>=room.maxPlayers?'matched':'waiting'),code:room.code,token:player.token,role:player.role,playerName:player.name||'Jugador',
+  return {ok:true,status:status|| (room.players.length>=room.maxPlayers?'matched':'waiting'),code:room.code,token:player.token,playerId:player.id,role:player.role,playerName:player.name||'Jugador',
     players:room.players.length,maxPlayers:room.maxPlayers,build:room.build,mode:room.mode,region:room.region,
-    roomPlayers:room.players.map(p=>({name:p.name||'Jugador',role:p.role,region:p.region||room.region,joined:p.joined})),relayHost:room.relay.host,
+    roomPlayers:room.players.map(p=>({name:p.name||'Jugador',role:p.role,id:p.id,region:p.region||room.region,joined:p.joined})),relayHost:room.relay.host,
     relayName:room.relay.name,relayPort:room.relay.port,relayAvailability:room.relay.availability,relayLatencyMs:room.relay.estimatedLatencyMs,
     romFingerprint:room.romFingerprint||'',dataPlane:'udp-direct-first',controlPlane:'aemu-lobby-and-peer-discovery',relayPolicy:'bootstrap-control-and-fallback',
-    expiresInMs:Math.max(0,ROOM_TTL_MS-(Date.now()-room.touched)),pollAfterMs:1200,serverVersion:'4.8.0'};
+    expiresInMs:Math.max(0,ROOM_TTL_MS-(Date.now()-room.touched)),pollAfterMs:1200,serverVersion:'4.9.0'};
 }
 function addEvent(room,from,kind,payload) {
   room.events.push({id:eventSeq++,from,kind,payload,at:Date.now()});if(room.events.length>200)room.events.splice(0,room.events.length-200);room.touched=Date.now();
@@ -185,14 +181,14 @@ function auth(req,body) {
   const t=String(req.headers.authorization||'').replace(/^Bearer\s+/i,'')||String(body.token||'');const entry=tokens.get(t);
   if(!entry)throw Object.assign(new Error('invalid_or_expired_room_token'),{status:401});entry.room.touched=Date.now();return {...entry,token:t};
 }
-function joinRoom(room,build,relayLatencies=[],romFingerprint='',playerName='Jugador',region='AUTO') {
+function joinRoom(room,build,relayLatencies=[],romFingerprint='',playerName='Jugador',region='AUTO',playerId='') {
   if(!room||room.closed||Date.now()-room.touched>ROOM_TTL_MS)throw Object.assign(new Error('room_not_found'),{status:404});
   if(room.players.length>=room.maxPlayers)throw Object.assign(new Error('room_full'),{status:409});
   if(String(build||room.build)!==room.build)throw Object.assign(new Error('version_mismatch'),{status:409});
   const fingerprint=normalizeRomFingerprint(romFingerprint);
   if((room.romFingerprint||fingerprint) && room.romFingerprint!==fingerprint)
     throw Object.assign(new Error('rom_mismatch'),{status:409});
-  const p={token:token(),role:'guest',name:normalizePlayerName(playerName),region:normalizeRegion(region),joined:Date.now(),relayLatencies:normalizeRelayLatencies(relayLatencies),romFingerprint:fingerprint};
+  const p={token:token(),role:'guest',id:cleanPlayerId(playerId)||('p-'+Math.random().toString(36).slice(2,14)),name:normalizePlayerName(playerName),region:normalizeRegion(region),joined:Date.now(),relayLatencies:normalizeRelayLatencies(relayLatencies),romFingerprint:fingerprint};
   room.players.push(p);room.touched=Date.now();tokens.set(p.token,{room,player:p});
   /* Quick match uses a global queue. After a peer joins, score the configured
    * relay pool using both clients' observations so they converge on one host. */
@@ -212,7 +208,7 @@ async function handler(req,res) {
         res._gbIdempotency={cacheKey};
       }
     }
-    if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{ok:true,service:'goldenballoon-p2p-signaling',version:'4.8.0',rooms:rooms.size,uptime:Math.floor(process.uptime()),transport:'udp-direct-first; aemu-lobby-control-and-fallback'});
+    if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{ok:true,service:'goldenballoon-p2p-signaling',version:'4.9.0',rooms:rooms.size,uptime:Math.floor(process.uptime()),transport:'udp-direct-first; aemu-lobby-control-and-fallback'});
     if(req.method==='GET'&&url.pathname==='/v1/matchmaking/lobbies'){
       let capacity;let romFingerprint;
       try{capacity=safeCapacity(url.searchParams.get('maxPlayers')||2);romFingerprint=normalizeRomFingerprint(url.searchParams.get('romFingerprint')||'');}
@@ -269,11 +265,11 @@ async function handler(req,res) {
         room=candidate;break;
       }
       if(room){
-        let player;try{player=joinRoom(room,build,b.relayLatencies||[],romFingerprint,b.playerName||b.name||'Jugador',region);}catch(e){queueRemove(key,room.code);return json(res,e.status||500,{ok:false,error:e.message});}
+        let player;try{player=joinRoom(room,build,b.relayLatencies||[],romFingerprint,b.playerName||b.name||'Jugador',region,b.playerId||'');}catch(e){queueRemove(key,room.code);return json(res,e.status||500,{ok:false,error:e.message});}
         if(room.players.length>=room.maxPlayers)queueRemove(key,room.code);
         return json(res,room.players.length>=room.maxPlayers?200:202,roomData(room,player,room.players.length>=room.maxPlayers?'matched':'searching'));
       }
-      const made=createRoom({build,mode,region,maxPlayers:capacity,queueKey:key,relayLatencies:b.relayLatencies||[],romFingerprint,playerName:b.playerName||b.name||'Jugador'});queueTouch(key,made.room.code);
+      const made=createRoom({build,mode,region,maxPlayers:capacity,queueKey:key,relayLatencies:b.relayLatencies||[],romFingerprint,playerName:b.playerName||b.name||'Jugador',playerId:b.playerId||''});queueTouch(key,made.room.code);
       return json(res,202,roomData(made.room,made.player,'searching'));
     }
     if(url.pathname==='/v1/matchmaking/quick' && req.method!=='POST'){
@@ -322,5 +318,5 @@ const server=http.createServer((req,res)=>{
   if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'content-type,authorization,idempotency-key'});return res.end();}
   handler(req,res);
 });
-if(require.main===module)server.listen(PORT,'0.0.0.0',()=>console.log(`Golden Balloon signaling 4.8.0 listening on ${PORT}`));
+if(require.main===module)server.listen(PORT,'0.0.0.0',()=>console.log(`Golden Balloon signaling 4.9.0 listening on ${PORT}`));
 module.exports={server,rooms,queue,tokens,handler,normCode,createRoom,pickRelay};

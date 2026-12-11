@@ -1725,7 +1725,17 @@ void mdkr_online_session_tick(s32 updateRate) {
         if (haveSnap) {
             online_session_stash_intended(&snap); /* observability */
         }
-        if (!haveSnap) {
+        if (!sOnlineSession.beganWithoutDescriptor) {
+            /* Descriptor-first begin (V4 Internet / committed native launch):
+             * session_begin only runs AFTER the launcher froze the launch
+             * descriptor, installed the roster and armed match-input -- the
+             * descriptor IS the room's agreement to start. Waiting on a
+             * party-link snapshot here can idle forever on a feed this lane
+             * never publishes (or one parked in LOBBY with no local seat),
+             * stranding the player on the opaque FADE_STAY black screen
+             * after pressing START. Boot now, like the !haveSnap lane. */
+            readyToBoot = true;
+        } else if (!haveSnap) {
             /* No live forward feed installed (legacy direct-boot / the launcher
              * is not yet publishing): the validated launch descriptor IS the
              * room's agreement to start, so boot now. This keeps

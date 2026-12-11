@@ -59,6 +59,27 @@ final class GameSettings {
     private volatile boolean p2pQuickSearchActive;
     private Runnable controllerWatch;
     private LinearLayout installedModsList, installedTexturesList, installedTracksList;
+    private LinearLayout[] contentPanels;
+    private Button[] contentSubTabs;
+    private int contentSubIndex=1;
+    private LinearLayout storeList, scanCard, scanResultsList;
+    private TextView storeSummary, scanSummary;
+    private EditText storeSearch;
+    private String storeFilter="Todos";
+    private List<ModStoreClient.Item> storeItems;
+    private boolean storeLoaded, storeLoading;
+    private List<GameActivity.ScannedMod> lastScan=new ArrayList<>();
+    private LinearLayout floatingBar;
+    private TextView floatingName, floatingStage;
+    private ProgressBar floatingProgress;
+    private String floatingTitle="Mod";
+    private final Runnable hideFloatingBar=()->{
+        if(floatingBar==null)return;
+        floatingBar.animate().cancel();
+        floatingBar.animate().alpha(0f).translationY(-MobileUi.dp(floatingBar.getContext(),46)).setDuration(240)
+            .setInterpolator(new android.view.animation.AccelerateInterpolator())
+            .withEndAction(()->{if(floatingBar!=null)floatingBar.setVisibility(View.GONE);}).start();
+    };
     private LinearLayout legacyModsList;
     private TextView modsSummary, texturesSummary, tracksSummary, legacySummary;
     private TextView legacyImportStatus;
@@ -100,11 +121,11 @@ final class GameSettings {
         LinearLayout titleRow=new LinearLayout(game);titleRow.setGravity(Gravity.CENTER);titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleBar.addView(titleRow,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
         TextView title=MobileUi.text(titleRow,"GOLDEN BALLOON",22);title.setTypeface(android.graphics.Typeface.create("sans-serif-black",0));title.setTextColor(MobileUi.TEXT);setStartIcon(title,R.drawable.ic_brand_gamepad,MobileUi.ACCENT);
-        TextView badge=MobileUi.text(titleRow,"V4.8",12);badge.setTextColor(MobileUi.ACCENT);badge.setGravity(Gravity.CENTER);badge.setBackground(MobileUi.panel(game,MobileUi.CARD));
+        TextView badge=MobileUi.text(titleRow,"V4.9",12);badge.setTextColor(MobileUi.ACCENT);badge.setGravity(Gravity.CENTER);badge.setBackground(MobileUi.panel(game,MobileUi.CARD));
         LinearLayout.LayoutParams badgeLp=new LinearLayout.LayoutParams(MobileUi.dp(game,56),MobileUi.dp(game,32));badgeLp.leftMargin=MobileUi.dp(game,8);badge.setLayoutParams(badgeLp);
         exitLauncher=new Button(game);exitLauncher.setText("");exitLauncher.setContentDescription("Salir al launcher");exitLauncher.setTooltipText("Salir al launcher");
         exitLauncher.setBackground(MobileUi.rounded(MobileUi.CARD));exitLauncher.setMinWidth(0);exitLauncher.setMinimumWidth(0);exitLauncher.setMinHeight(0);exitLauncher.setPadding(0,0,0,0);exitLauncher.setElevation(0);
-        setStartIcon(exitLauncher,R.drawable.ic_exit_launcher,MobileUi.MUTED);
+        setStartIcon(exitLauncher,R.drawable.ic_exit_launcher,MobileUi.MUTED);MobileUi.pressable(exitLauncher);
         exitLauncher.setOnClickListener(v->{if(!pending){game.savePrefs();dialog.dismiss();game.quitGame();}});
         FrameLayout.LayoutParams exitTopLp=new FrameLayout.LayoutParams(MobileUi.dp(game,34),MobileUi.dp(game,30),Gravity.END|Gravity.CENTER_VERTICAL);exitTopLp.rightMargin=MobileUi.dp(game,1);titleBar.addView(exitLauncher,exitTopLp);
         TextView subtitle=MobileUi.text(root,"Configuración premium · rendimiento, conexión y personalización",12);subtitle.setTextColor(MobileUi.MUTED);subtitle.setGravity(Gravity.CENTER);
@@ -126,9 +147,9 @@ final class GameSettings {
         LinearLayout.LayoutParams sideLp=new LinearLayout.LayoutParams(MobileUi.dp(game,138),-1);sideLp.rightMargin=MobileUi.dp(game,10);workbench.addView(sidebarScroll,sideLp);
         pageHost=new FrameLayout(game);pageHost.setBackground(MobileUi.panel(game,MobileUi.CARD));
         workbench.addView(pageHost,new LinearLayout.LayoutParams(0,-1,1));
-        String[] pageNames={"Pantalla","Multijugador","Controles","Guardado rápido","Sonido","General","Trucos","Mods y texturas","Update","Repositorio"};
-        String[] tabLabels={"Pantalla","P2P / Internet","Controles","Guardado","Sonido","General","Trucos","Mods / texturas","Novedades","Repositorio"};
-        int[] iconIds={R.drawable.ic_tab_display,R.drawable.ic_tab_network,R.drawable.ic_tab_controller,R.drawable.ic_tab_save,R.drawable.ic_tab_sound,R.drawable.ic_tab_settings,R.drawable.ic_tab_tricks,R.drawable.ic_tab_mods,R.drawable.ic_tab_update,R.drawable.ic_tab_repository};
+        String[] pageNames={"Pantalla","Controles","Guardado rápido","Sonido","General","Trucos","Mods y texturas","Update","Multijugador","Repositorio"};
+        String[] tabLabels={"Pantalla","Controles","Guardado","Sonido","General","Trucos","Mods / texturas","Novedades","P2P / Internet","Repositorio"};
+        int[] iconIds={R.drawable.ic_tab_display,R.drawable.ic_tab_controller,R.drawable.ic_tab_save,R.drawable.ic_tab_sound,R.drawable.ic_tab_settings,R.drawable.ic_tab_tricks,R.drawable.ic_tab_mods,R.drawable.ic_tab_update,R.drawable.ic_tab_network,R.drawable.ic_tab_repository};
         for(int i=0;i<pageNames.length;i++){
             final String name=pageNames[i];
             ScrollView scroll=new ScrollView(game);scroll.setFillViewport(true);scroll.setClipToPadding(false);
@@ -167,6 +188,15 @@ final class GameSettings {
             for(String[] pair:values) if(setters.containsKey(pair[0])) setters.get(pair[0]).accept(pair[1]);
             markLocalSettingsChanged();
             status.setText("Super Lite preparado: escala interna 0,5×, MSAA desactivado, efectos reducidos y límite de 30 FPS. Pulsa Aplicar; algunos ajustes requieren reiniciar.");
+        });
+        MobileUi.button(display,"Aplicar Gráficos para gama baja",() -> {
+            String[][] values={{"Video.RenderScale","0.5"},{"Video.MSAA","0"},{"Video.AnisotropicFiltering","1"},
+                {"Video.Mipmaps","0"},{"Video.RemasterFX","0"},{"Video.WorldShadows","off"},{"Video.FrameLimit","30"},
+                {"Video.MotionSmoothing","off"},{"Video.Mode","pure"},{"Video.HighResolutionText","0"},
+                {"Enhancements.LodBias","0"},{"Enhancements.DrawDistance","70"},{"Video.Aspect","4:3"},{"Video.WidescreenHUD","0"}};
+            for(String[] pair:values) if(setters.containsKey(pair[0])) setters.get(pair[0]).accept(pair[1]);
+            markLocalSettingsChanged();
+            status.setText("Gráficos para gama baja preparado: imagen pixelada al mínimo, sin efectos ni interpolación, distancia de dibujado reducida y límite de 30 FPS. Pensado para 32 bits, 2 GB de RAM y GPU débil. Pulsa Aplicar; algunos ajustes requieren reiniciar. Elige también el perfil «Gráficos para gama baja» en el launcher para la superficie mínima.");
         });
         LinearLayout touch=section(pages.get("Controles"),"Control táctil");
         toggle(touch,"Mostrar botones táctiles","touch",true);
@@ -258,7 +288,7 @@ final class GameSettings {
             addNative(group,entry,value);
         }
         buildContentPacksPage();
-        buildMultiplayerPage();
+        buildMultiplayerVisibilityPage();
         LinearLayout tricks=MobileUi.card(game);pages.get("Trucos").addView(tricks,new LinearLayout.LayoutParams(-1,-2));
         TextView tricksTitle=MobileUi.text(tricks,"Trucos nativos · solo local",19);tricksTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));setStartIcon(tricksTitle,R.drawable.ic_tab_tricks,MobileUi.ACCENT);
         MobileUi.text(tricks,"Los interruptores envían flags reales del menú nativo DKR y se guardan en la persistencia de códigos mágicos. Solo se bloquean durante una carrera online activa; una conexión P2P configurada no afecta las partidas locales.",13);
@@ -281,7 +311,7 @@ final class GameSettings {
         Button[] trickTabButtons=new Button[trickTabNames.length];
         for(int ti=0;ti<trickTabNames.length;ti++){
             final int tabIndex=ti;
-            Button tabButton=new Button(game);tabButton.setText(trickTabNames[ti]);tabButton.setAllCaps(false);tabButton.setTextSize(11);tabButton.setTextColor(MobileUi.TEXT);tabButton.setMinWidth(0);tabButton.setMinimumWidth(0);tabButton.setPadding(MobileUi.dp(game,3),0,MobileUi.dp(game,3),0);tabButton.setStateListAnimator(null);tabButton.setBackground(MobileUi.rounded(ti==0?MobileUi.ACCENT:MobileUi.CARD));
+            Button tabButton=new Button(game);tabButton.setText(trickTabNames[ti]);tabButton.setAllCaps(false);tabButton.setTextSize(11);tabButton.setTextColor(MobileUi.TEXT);tabButton.setMinWidth(0);tabButton.setMinimumWidth(0);tabButton.setPadding(MobileUi.dp(game,3),0,MobileUi.dp(game,3),0);tabButton.setStateListAnimator(null);tabButton.setBackground(MobileUi.rounded(ti==0?MobileUi.ACCENT:MobileUi.CARD));MobileUi.pressable(tabButton);
             trickTabBar.addView(tabButton,new LinearLayout.LayoutParams(0,MobileUi.dp(game,38),1f));trickTabButtons[ti]=tabButton;
             tabButton.setOnClickListener(v->{for(int j=0;j<trickPanels.length;j++){trickPanels[j].setVisibility(j==tabIndex?View.VISIBLE:View.GONE);trickTabButtons[j].setBackground(MobileUi.rounded(j==tabIndex?MobileUi.ACCENT:MobileUi.CARD));trickTabButtons[j].setTextColor(j==tabIndex?MobileUi.BACK:MobileUi.TEXT);}});
         }
@@ -401,7 +431,36 @@ final class GameSettings {
         LinearLayout browser=section(repository," Navegador integrado · Releases y código");browser.addView(web,new LinearLayout.LayoutParams(-1,MobileUi.dp(game,340)));
         MobileUi.text(browser,"GitHub se muestra dentro de Golden Balloon. Solo HTTPS y hosts oficiales del repositorio; archivos locales y contenido HTTP mixto permanecen bloqueados.",11);
         selectTab(selected);
-        dialog.setContentView(root);dialog.setCanceledOnTouchOutside(false);
+        FrameLayout overlay=new FrameLayout(game);
+        overlay.addView(root,new FrameLayout.LayoutParams(-1,-1));
+        floatingBar=new LinearLayout(game);floatingBar.setOrientation(LinearLayout.VERTICAL);
+        floatingBar.setBackground(GoldUi.surface(game,true));
+        floatingBar.setElevation(MobileUi.dp(game,10));
+        floatingBar.setPadding(MobileUi.dp(game,14),MobileUi.dp(game,7),MobileUi.dp(game,14),MobileUi.dp(game,8));
+        floatingBar.setVisibility(View.GONE);
+        LinearLayout floatingRow=new LinearLayout(game);floatingRow.setOrientation(LinearLayout.HORIZONTAL);
+        floatingRow.setGravity(Gravity.CENTER_VERTICAL);
+        floatingName=new TextView(game);floatingName.setText("Mod");floatingName.setTextColor(0xffffffff);
+        floatingName.setTextSize(12);floatingName.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        floatingName.setSingleLine(true);floatingName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        setStartIcon(floatingName,R.drawable.ic_tab_mods,0xffffffff);
+        floatingRow.addView(floatingName,new LinearLayout.LayoutParams(0,-2,1f));
+        floatingStage=new TextView(game);floatingStage.setText("");floatingStage.setTextColor(0xffe9d5ff);
+        floatingStage.setTextSize(10);floatingStage.setSingleLine(true);
+        floatingStage.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        floatingRow.addView(floatingStage,new LinearLayout.LayoutParams(-2,-2));
+        floatingBar.addView(floatingRow,new LinearLayout.LayoutParams(-1,-2));
+        floatingProgress=new ProgressBar(game,null,android.R.attr.progressBarStyleHorizontal);
+        floatingProgress.setMax(1000);floatingProgress.setProgress(0);
+        LinearLayout.LayoutParams floatingProgressLp=new LinearLayout.LayoutParams(-1,MobileUi.dp(game,4));
+        floatingProgressLp.topMargin=MobileUi.dp(game,5);
+        floatingBar.addView(floatingProgress,floatingProgressLp);
+        FrameLayout.LayoutParams floatingLp=new FrameLayout.LayoutParams(
+            Math.min(MobileUi.dp(game,460),game.getResources().getDisplayMetrics().widthPixels-MobileUi.dp(game,32)),-2,
+            Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        floatingLp.topMargin=MobileUi.dp(game,6);
+        overlay.addView(floatingBar,floatingLp);
+        dialog.setContentView(overlay);dialog.setCanceledOnTouchOutside(false);
         refreshNativeChangeActions();
         dialog.setOnKeyListener((d,keyCode,event) -> {
             if (keyCode != android.view.KeyEvent.KEYCODE_BUTTON_MODE &&
@@ -464,6 +523,19 @@ final class GameSettings {
         setStartIcon(heading,iconResource,MobileUi.ACCENT);
         return card;
     }
+    // Parche V4.9: la pestaña Multijugador solo decide si el menú nativo
+    // aparece en el juego. Todo lo demás (nombre, región, servidor, salas) es
+    // automático dentro del propio menú del motor, sin configuración aquí.
+    private void buildMultiplayerVisibilityPage() {
+        LinearLayout box=section(pages.get("Multijugador"),"Multijugador en el juego");
+        Switch enabled=new Switch(game);enabled.setText("Habilitar menú multijugador nativo");enabled.setTextColor(MobileUi.TEXT);MobileUi.tintSwitch(enabled);enabled.setMinHeight(MobileUi.dp(game,48));enabled.setChecked(prefs.flag("multiplayerEnabled",true));
+        enabled.setOnCheckedChangeListener((button,checked)->{prefs.put("multiplayerEnabled",checked);if(game.savePrefs())game.applyMobile();});
+        box.addView(enabled);
+        TextView hint=new TextView(game);hint.setText("Activado: la opción MULTIJUGADOR aparece en la pantalla de título del juego. Desactivado: desaparece del motor. La partida rápida, las salas y el juego local se usan desde ese menú; no hay nada más que configurar.");hint.setTextColor(MobileUi.MUTED);hint.setTextSize(13);box.addView(hint);
+        LinearLayout statusBox=section(pages.get("Multijugador"),"Sala local");
+        localRoomStatusView=new TextView(game);localRoomStatusView.setText("Sin sala local activa.");localRoomStatusView.setTextColor(MobileUi.MUTED);statusBox.addView(localRoomStatusView);
+    }
+
     private void buildMultiplayerPage() {
         LinearLayout page=pages.get("Multijugador");
         LinearLayout header=MobileUi.card(game);
@@ -490,7 +562,7 @@ final class GameSettings {
         MobileUi.text(internet,"Jugadores por partida",12).setTextColor(MobileUi.MUTED);
         LinearLayout playerCountRow=new LinearLayout(game);playerCountRow.setOrientation(LinearLayout.HORIZONTAL);playerCountRow.setGravity(Gravity.CENTER);internet.addView(playerCountRow,new LinearLayout.LayoutParams(-1,MobileUi.dp(game,46)));
         for(int count=2;count<=4;count++){
-            final int selectedCount=count;Button option=new Button(game);option.setText(count+" jugadores");option.setAllCaps(false);option.setTextSize(11);option.setMinWidth(0);option.setMinimumWidth(0);option.setMinHeight(0);option.setPadding(MobileUi.dp(game,4),0,MobileUi.dp(game,4),0);option.setElevation(0);LinearLayout.LayoutParams optionLp=new LinearLayout.LayoutParams(0,-1,1);optionLp.leftMargin=MobileUi.dp(game,3);optionLp.rightMargin=MobileUi.dp(game,3);playerCountRow.addView(option,optionLp);playerCountButtons[count-2]=option;
+            final int selectedCount=count;Button option=new Button(game);option.setText(count+" jugadores");option.setAllCaps(false);option.setTextSize(11);option.setMinWidth(0);option.setMinimumWidth(0);option.setMinHeight(0);option.setPadding(MobileUi.dp(game,4),0,MobileUi.dp(game,4),0);option.setElevation(0);LinearLayout.LayoutParams optionLp=new LinearLayout.LayoutParams(0,-1,1);optionLp.leftMargin=MobileUi.dp(game,3);optionLp.rightMargin=MobileUi.dp(game,3);playerCountRow.addView(option,optionLp);playerCountButtons[count-2]=option;MobileUi.pressable(option);
             option.setOnClickListener(v->{boolean changed=quickMatchPlayerCount!=selectedCount;quickMatchPlayerCount=selectedCount;prefs.put("p2pPlayerCount",selectedCount);game.savePrefs();stylePlayerCountButtons();if(changed)markLocalSettingsChanged();if(refreshLobbiesButton!=null)refreshLobbiesButton.performClick();});
         }
         stylePlayerCountButtons();
@@ -659,6 +731,11 @@ final class GameSettings {
             for(String[] pair:values)if(setters.containsKey(pair[0]))setters.get(pair[0]).accept(pair[1]);
             status.setText("Super Lite preparado: escala 0,5×, MSAA apagado, efectos reducidos, límite de 30 FPS. Pulsa Aplicar.");
         });
+        MobileUi.button(graphics,"Aplicar Gráficos para gama baja",()->{
+            String[][] values={{"Video.RenderScale","0.5"},{"Video.MSAA","0"},{"Video.AnisotropicFiltering","1"},{"Video.Mipmaps","0"},{"Video.RemasterFX","0"},{"Video.WorldShadows","off"},{"Video.FrameLimit","30"},{"Video.MotionSmoothing","off"},{"Video.Mode","pure"},{"Video.HighResolutionText","0"},{"Enhancements.LodBias","0"},{"Enhancements.DrawDistance","70"},{"Video.Aspect","4:3"},{"Video.WidescreenHUD","0"}};
+            for(String[] pair:values)if(setters.containsKey(pair[0]))setters.get(pair[0]).accept(pair[1]);
+            status.setText("Gráficos para gama baja preparado: pixelado al mínimo, sin efectos, 30 FPS. Pulsa Aplicar.");
+        });
     }
     private boolean activeOnlineMatch() {
         try { return GameActivity.nativeOnlineRaceActive(); }
@@ -670,63 +747,349 @@ final class GameSettings {
     }
     private void buildContentPacksPage() {
         LinearLayout page=pages.get("Mods y texturas");
+
+        // Ordered segmented tab bar first, at the very top of the interface:
+        // Tienda · Instalados · Texturas · Pistas · Legacy
+        LinearLayout navBar=MobileUi.card(game);
+        navBar.setPadding(MobileUi.dp(game,6),MobileUi.dp(game,6),MobileUi.dp(game,6),MobileUi.dp(game,6));
+        LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);
+        navLp.bottomMargin=MobileUi.dp(game,8);
+        page.addView(navBar,navLp);
+        LinearLayout tabsRow=new LinearLayout(game);tabsRow.setOrientation(LinearLayout.HORIZONTAL);
+        tabsRow.setGravity(Gravity.CENTER_VERTICAL);
+        navBar.addView(tabsRow,new LinearLayout.LayoutParams(-1,-2));
+        String[] names={"Tienda","Instalados","Texturas","Pistas","Legacy"};
+        int[] icons={R.drawable.ic_tab_store,R.drawable.ic_tab_mods,R.drawable.ic_tab_textures,R.drawable.ic_tab_tracks,R.drawable.ic_tab_legacy};
+        contentSubIcons=icons;
+        contentSubTabs=new Button[names.length];
+        for(int i=0;i<names.length;i++){
+            final int index=i;Button tab=new Button(game);tab.setAllCaps(false);tab.setText(names[i]);tab.setTextSize(11);
+            tab.setMinWidth(0);tab.setMinimumWidth(0);tab.setMinHeight(0);
+            tab.setPadding(MobileUi.dp(game,4),0,MobileUi.dp(game,4),0);tab.setGravity(Gravity.CENTER);tab.setElevation(0);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,MobileUi.dp(game,44),1);
+            lp.leftMargin=MobileUi.dp(game,2);lp.rightMargin=MobileUi.dp(game,2);
+            tab.setLayoutParams(lp);contentSubTabs[i]=tab;tabsRow.addView(tab);
+            MobileUi.pressable(tab);
+            tab.setOnClickListener(v->showContentSubpage(index));
+        }
+
+        // Hero: one universal install button + the three main actions.
         LinearLayout intro=contentSection(page,"Gestor de mods",R.drawable.ic_tab_mods);
-        TextView title=MobileUi.text(intro,"MODS · TEXTURAS · PISTAS · LEGACY",18);
+        TextView title=MobileUi.text(intro,"MODS · TIENDA · TEXTURAS",18);
         title.setTypeface(android.graphics.Typeface.create("sans-serif-black",0));
         setStartIcon(title,R.drawable.ic_tab_mods,MobileUi.ACCENT);
-        MobileUi.text(intro,"Gestiona paquetes de mods, texturas, pistas y Legacy, o importa archivos locales. Los paquetes nativos se montan como capas de solo lectura sobre el juego; las modificaciones Legacy se procesan en una ROM de trabajo privada. La ROM original no se sobrescribe.",13);
-        MobileUi.text(intro,"Formatos nativos: pack.ini y texturas Rice/GLideN64. Legacy XDelta exige una base limpia US 1.0 o US 1.1 de 12 MiB; la salida puede medir desde el final de los recursos originales hasta 64 MiB si la revisión, la tabla maestra y todos sus offsets se validan. Los .xdelta sueltos y los ZIP sin rom-base.json usan la revisión de la ROM limpia importada, siempre después de verificar su huella. Un rom-base.json presente fija la base y debe coincidir con la ROM importada. US 1.0 no está habilitada para el fingerprint de partidas online. Los paquetes .dkrmap siguen siendo importables, pero no se presentan como jugables hasta que exista un adaptador de runtime para ese formato.",12).setTextColor(MobileUi.MUTED);
-        contentImportStatus=MobileUi.text(intro,"Listo. El progreso de importaciones locales aparecerá aquí.",11);contentImportStatus.setTextColor(MobileUi.MUTED);
+        MobileUi.text(intro,"Instala mods, texturas, pistas y parches Legacy desde la tienda, desde un archivo o escaneando tu carpeta de mods. Todo se monta como capas de solo lectura: tu ROM original nunca se sobrescribe.",13);
+        Button install=GoldUi.button(intro,"＋  Instalar mod",true,game::installAnyMod);
+        install.setTextSize(17);install.setMinHeight(MobileUi.dp(game,58));
+        MobileUi.text(intro,"Un solo botón para cualquier tipo de mod: el motor detecta automáticamente si es un paquete nativo, texturas, una pista o un parche Legacy.",11).setTextColor(MobileUi.MUTED);
+        LinearLayout actions=new LinearLayout(game);actions.setOrientation(LinearLayout.HORIZONTAL);actions.setGravity(Gravity.CENTER_VERTICAL);
+        intro.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+        Button store=MobileUi.button(actions,"🛒  Tienda",()->showContentSubpage(0));
+        Button scan=MobileUi.button(actions,"🔎  Escanear carpeta",this::scanExternalModsFolder);
+        Button restart=MobileUi.button(actions,"↻  Reiniciar y aplicar",game::restartForContentPacks);
+        for(Button b:new Button[]{store,scan,restart}){
+            b.setTextSize(11);b.setMinWidth(0);b.setMinimumWidth(0);
+            b.setPadding(MobileUi.dp(game,4),0,MobileUi.dp(game,4),0);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,MobileUi.dp(game,46),1);
+            lp.leftMargin=MobileUi.dp(game,3);lp.rightMargin=MobileUi.dp(game,3);b.setLayoutParams(lp);
+        }
+        contentImportStatus=MobileUi.text(intro,"Listo. El progreso de descargas e instalaciones aparecerá aquí.",11);contentImportStatus.setTextColor(MobileUi.MUTED);
         contentImportProgress=new ProgressBar(game,null,android.R.attr.progressBarStyleHorizontal);contentImportProgress.setMax(1000);contentImportProgress.setProgress(0);contentImportProgress.setVisibility(View.GONE);intro.addView(contentImportProgress,new LinearLayout.LayoutParams(-1,MobileUi.dp(game,5)));
-        MobileUi.button(intro,"↻  Reiniciar y aplicar cambios",game::restartForContentPacks);
-        MobileUi.button(intro,"♻  Restaurar último paquete retirado",this::restoreLatestRemovedPack);
+        LinearLayout formats=GoldUi.disclosure(intro,"Formatos y compatibilidad");
+        MobileUi.text(formats,"Formatos nativos: pack.ini y texturas Rice/GLideN64 (sección Texturas, aparte). Legacy XDelta exige una base limpia US 1.0 o US 1.1 de 12 MiB y se procesa en una ROM de trabajo privada; los ZIP sin rom-base.json usan la revisión de tu ROM importada tras verificar su huella. US 1.0 no está habilitada para el fingerprint de partidas online. Los paquetes .dkrmap se validan y quedan en el catálogo de pistas, pendientes del runtime de carreras.",12).setTextColor(MobileUi.MUTED);
 
-        HorizontalScrollView navScroll=new HorizontalScrollView(game);navScroll.setHorizontalScrollBarEnabled(false);navScroll.setFillViewport(false);
-        page.addView(navScroll,new LinearLayout.LayoutParams(-1,MobileUi.dp(game,44)));
-        LinearLayout tabsRow=new LinearLayout(game);tabsRow.setOrientation(LinearLayout.HORIZONTAL);tabsRow.setGravity(Gravity.CENTER_VERTICAL);navScroll.addView(tabsRow,new HorizontalScrollView.LayoutParams(-2,-1));
-
+        LinearLayout storePanel=MobileUi.column(game);storePanel.setPadding(0,MobileUi.dp(game,4),0,0);storePanel.setVisibility(View.GONE);page.addView(storePanel,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout modsPanel=MobileUi.column(game);modsPanel.setPadding(0,MobileUi.dp(game,4),0,0);page.addView(modsPanel,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout texturesPanel=MobileUi.column(game);texturesPanel.setPadding(0,MobileUi.dp(game,4),0,0);texturesPanel.setVisibility(View.GONE);page.addView(texturesPanel,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout tracksPanel=MobileUi.column(game);tracksPanel.setPadding(0,MobileUi.dp(game,4),0,0);tracksPanel.setVisibility(View.GONE);page.addView(tracksPanel,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout legacyPanel=MobileUi.column(game);legacyPanel.setPadding(0,MobileUi.dp(game,4),0,0);legacyPanel.setVisibility(View.GONE);page.addView(legacyPanel,new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout[] panels={modsPanel,texturesPanel,tracksPanel,legacyPanel};
-        String[] names={"Mods","Texturas","Pistas","Legacy"};
-        int[] icons={R.drawable.ic_tab_mods,R.drawable.ic_tab_textures,R.drawable.ic_tab_tracks,R.drawable.ic_tab_legacy};
-        Button[] subTabs=new Button[names.length];
-        for(int i=0;i<names.length;i++){
-            final int index=i;Button tab=new Button(game);tab.setAllCaps(false);tab.setText(names[i]);tab.setTextSize(11);tab.setMinWidth(0);tab.setMinimumWidth(0);tab.setMinHeight(0);tab.setPadding(MobileUi.dp(game,7),0,MobileUi.dp(game,7),0);tab.setGravity(Gravity.CENTER);tab.setElevation(0);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MobileUi.dp(game,86),MobileUi.dp(game,36));lp.rightMargin=MobileUi.dp(game,4);tab.setLayoutParams(lp);subTabs[i]=tab;tabsRow.addView(tab);tab.setOnClickListener(v->showContentSubpage(panels,subTabs,icons,index));
-        }
-        showContentSubpage(panels,subTabs,icons,0);
+        contentPanels=new LinearLayout[]{storePanel,modsPanel,texturesPanel,tracksPanel,legacyPanel};
 
-        LinearLayout modsHeader=contentSection(modsPanel,"Paquetes instalados",R.drawable.ic_tab_mods);
-        MobileUi.text(modsHeader,"Activa o desactiva capas con comprobaciones de integridad, dependencias y conflictos. El orden usa pack.priority; los recursos desconocidos se informan, pero no se anuncian como aplicables.",12);
-        MobileUi.button(modsHeader,"＋  Importar mod / paquete ZIP",game::importContentPack);
+        buildStorePanel(storePanel);
+
+        // Scan results card (appears after scanning a folder).
+        scanCard=contentSection(modsPanel,"Carpeta de mods escaneada",R.drawable.ic_tab_repository);
+        scanCard.setVisibility(View.GONE);
+        scanSummary=MobileUi.text(scanCard,"",12);scanSummary.setTextColor(MobileUi.MUTED);
+        scanResultsList=MobileUi.column(game);scanCard.addView(scanResultsList,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout scanActions=new LinearLayout(game);scanActions.setOrientation(LinearLayout.HORIZONTAL);
+        scanCard.addView(scanActions,new LinearLayout.LayoutParams(-1,-2));
+        Button installAll=MobileUi.button(scanActions,"Instalar todos",()->game.installScannedMods(new ArrayList<>(lastScan)));
+        Button chooseFolder=MobileUi.button(scanActions,"Elegir otra carpeta…",game::scanModsFolder);
+        for(Button b:new Button[]{installAll,chooseFolder}){
+            b.setTextSize(11);b.setMinWidth(0);b.setMinimumWidth(0);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,MobileUi.dp(game,44),1);
+            lp.leftMargin=MobileUi.dp(game,3);lp.rightMargin=MobileUi.dp(game,3);b.setLayoutParams(lp);
+        }
+
+        LinearLayout modsHeader=contentSection(modsPanel,"Mods instalados",R.drawable.ic_tab_mods);
+        MobileUi.text(modsHeader,"Activa o desactiva capas con comprobaciones de integridad, dependencias y conflictos. El orden usa pack.priority.",12);
+        Button restore=MobileUi.button(modsHeader,"♻  Restaurar último paquete retirado",this::restoreLatestRemovedPack);
+        restore.setTextSize(11);
         modsSummary=MobileUi.text(modsHeader,"Buscando paquetes…",12);modsSummary.setTextColor(MobileUi.MUTED);
         installedModsList=MobileUi.column(game);modsPanel.addView(installedModsList,new LinearLayout.LayoutParams(-1,-2));
 
         LinearLayout texturesHeader=contentSection(texturesPanel,"Texturas instaladas",R.drawable.ic_tab_textures);
-        MobileUi.text(texturesHeader,"El detalle incluye Rice/GLideN64 reconocidas, tamaño, entradas y avisos. Se conserva el contenido auxiliar sin convertir formatos incompatibles ni retirar soporte nativo.",12);
-        MobileUi.button(texturesHeader,"＋  Importar pack de texturas ZIP",game::importContentPack);
+        MobileUi.text(texturesHeader,"Sección aparte para packs de texturas Rice/GLideN64: tamaño, entradas y avisos de cada paquete. Para añadir uno nuevo usa el botón «＋ Instalar mod» de arriba; se clasifica solo.",12);
         texturesSummary=MobileUi.text(texturesHeader,"Buscando texturas…",12);texturesSummary.setTextColor(MobileUi.MUTED);
         installedTexturesList=MobileUi.column(game);texturesPanel.addView(installedTexturesList,new LinearLayout.LayoutParams(-1,-2));
 
         LinearLayout tracksHeader=contentSection(tracksPanel,"Pistas personalizadas",R.drawable.ic_tab_tracks);
-        MobileUi.text(tracksHeader,"Valida los paquetes DKR-R .dkrmap/ZIP, manifiestos, recursos de música y el vínculo textureDigest. La pista se conserva en el catálogo privado; aparece como pendiente de runtime hasta integrar el cargador nativo de carreras.",12);
-        MobileUi.button(tracksHeader,"＋  Importar pista DKR-R",game::importContentPack);
+        MobileUi.text(tracksHeader,"Paquetes DKR-R .dkrmap/ZIP validados (manifiesto, música y vínculo textureDigest). Quedan en el catálogo privado como pendientes de runtime hasta integrar el cargador nativo de carreras.",12);
         tracksSummary=MobileUi.text(tracksHeader,"Buscando pistas…",12);tracksSummary.setTextColor(MobileUi.MUTED);
         installedTracksList=MobileUi.column(game);tracksPanel.addView(installedTracksList,new LinearLayout.LayoutParams(-1,-2));
 
         buildLegacyPanel(legacyPanel);
+        showContentSubpage(1);
         refreshContentPacks();refreshLegacyMods();
     }
 
-    private void showContentSubpage(LinearLayout[] panels,Button[] buttons,int[] icons,int selectedIndex){
-        for(int i=0;i<panels.length;i++){
-            boolean active=i==selectedIndex;panels[i].setVisibility(active?View.VISIBLE:View.GONE);
-            Button tab=buttons[i];tab.setBackground(MobileUi.rounded(active?MobileUi.ACCENT:MobileUi.CARD));tab.setTextColor(active?MobileUi.BACK:MobileUi.TEXT);setStartIcon(tab,icons[i],active?MobileUi.BACK:MobileUi.TEXT);
-            if(i==selectedIndex&&i==3)status.setText("Legacy: ROM limpia US 1.0 o US 1.1 verificada. Los ZIP sin rom-base.json usan automáticamente la ROM importada; si incluyen manifiesto, la base debe coincidir. La ROM original permanece intacta.");
+    private int[] contentSubIcons;
+
+    private void showContentSubpage(int selectedIndex){
+        if(contentPanels==null)return;
+        contentSubIndex=selectedIndex;
+        for(int i=0;i<contentPanels.length;i++){
+            boolean active=i==selectedIndex;
+            LinearLayout panel=contentPanels[i];
+            if(active&&panel.getVisibility()!=View.VISIBLE){
+                panel.setVisibility(View.VISIBLE);
+                panel.setAlpha(0f);panel.setTranslationY(MobileUi.dp(game,10));
+                panel.animate().alpha(1f).translationY(0f).setDuration(230)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            }else if(!active){
+                panel.setVisibility(View.GONE);
+            }
+            Button tab=contentSubTabs[i];
+            tab.setBackground(MobileUi.rounded(active?MobileUi.ACCENT:MobileUi.CARD));
+            tab.setTextColor(active?MobileUi.BACK:MobileUi.TEXT);
+            setStartIcon(tab,contentSubIcons[i],active?MobileUi.BACK:MobileUi.TEXT);
+            if(active){tab.animate().cancel();tab.setScaleX(.94f);tab.setScaleY(.94f);
+                tab.animate().scaleX(1f).scaleY(1f).setDuration(210)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.8f)).start();}
         }
+        if(selectedIndex==0)ensureStoreLoaded();
+        if(selectedIndex==4)status.setText("Legacy: ROM limpia US 1.0 o US 1.1 verificada. Los ZIP sin rom-base.json usan automáticamente la ROM importada; si incluyen manifiesto, la base debe coincidir. La ROM original permanece intacta.");
+    }
+
+    // ---------- Tienda de mods ----------
+
+    private void buildStorePanel(LinearLayout panel){
+        LinearLayout head=contentSection(panel,"Tienda de mods",R.drawable.ic_tab_store);
+        MobileUi.text(head,"Catálogo de la comunidad DKR-R. Pulsa «Instalar» y el mod se descarga, se verifica su huella SHA-256 y se instala directamente en la sección que le corresponda.",12);
+        storeSearch=new EditText(game);
+        storeSearch.setHint("Buscar mods, autores…");
+        storeSearch.setTextColor(MobileUi.TEXT);storeSearch.setHintTextColor(MobileUi.MUTED);
+        storeSearch.setTextSize(13);storeSearch.setSingleLine(true);
+        storeSearch.setBackground(MobileUi.panel(game,MobileUi.BACK));
+        storeSearch.setPadding(MobileUi.dp(game,12),MobileUi.dp(game,9),MobileUi.dp(game,12),MobileUi.dp(game,9));
+        head.addView(storeSearch,new LinearLayout.LayoutParams(-1,-2));
+        storeSearch.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){renderStore();}
+            public void afterTextChanged(android.text.Editable s){}
+        });
+        LinearLayout chips=new LinearLayout(game);chips.setOrientation(LinearLayout.HORIZONTAL);chips.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(chips,new LinearLayout.LayoutParams(-1,-2));
+        for(String filter:new String[]{"Todos","Mods","Texturas","Pistas","Legacy"}){
+            Button chip=new Button(game);chip.setAllCaps(false);chip.setText(filter);chip.setTextSize(11);
+            chip.setMinWidth(0);chip.setMinimumWidth(0);chip.setMinHeight(0);chip.setElevation(0);
+            chip.setPadding(MobileUi.dp(game,6),0,MobileUi.dp(game,6),0);chip.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,MobileUi.dp(game,36),1);
+            lp.leftMargin=MobileUi.dp(game,2);lp.rightMargin=MobileUi.dp(game,2);chip.setLayoutParams(lp);
+            chip.setTag("store-chip:"+filter);
+            MobileUi.pressable(chip);
+            chip.setOnClickListener(v->{storeFilter=filter;styleStoreChips(chips);renderStore();});
+            chips.addView(chip);
+        }
+        styleStoreChips(chips);
+        storeSummary=MobileUi.text(head,"Abre la tienda para cargar el catálogo.",12);storeSummary.setTextColor(MobileUi.MUTED);
+        Button reload=MobileUi.button(head,"↻  Actualizar catálogo",()->{storeLoaded=false;ensureStoreLoaded();});
+        reload.setTextSize(11);
+        storeList=MobileUi.column(game);panel.addView(storeList,new LinearLayout.LayoutParams(-1,-2));
+    }
+
+    private void styleStoreChips(LinearLayout chips){
+        for(int i=0;i<chips.getChildCount();i++){
+            View child=chips.getChildAt(i);
+            if(child instanceof Button&&child.getTag()!=null){
+                boolean active=("store-chip:"+storeFilter).equals(child.getTag());
+                ((Button)child).setBackground(MobileUi.rounded(active?MobileUi.ACCENT:MobileUi.CARD));
+                ((Button)child).setTextColor(active?MobileUi.BACK:MobileUi.TEXT);
+            }
+        }
+    }
+
+    private void ensureStoreLoaded(){
+        if(storeLoaded||storeLoading||dismissed)return;
+        storeLoading=true;
+        if(storeSummary!=null)storeSummary.setText("Cargando catálogo de la tienda…");
+        networkExecutor.execute(()->{
+            try{
+                List<ModStoreClient.Item> items=ModStoreClient.fetchCatalogue();
+                handler.post(()->{
+                    storeLoading=false;storeLoaded=true;storeItems=items;
+                    if(!dismissed)renderStore();
+                });
+            }catch(Exception ex){
+                String message=ex.getMessage()==null?"Sin conexión con la tienda.":ex.getMessage();
+                handler.post(()->{
+                    storeLoading=false;
+                    if(!dismissed&&storeSummary!=null)
+                        storeSummary.setText("No se pudo cargar la tienda: "+message+" Comprueba tu conexión y pulsa «Actualizar catálogo».");
+                });
+            }
+        });
+    }
+
+    private String storeBucket(ModStoreClient.Item item){
+        String cat=item.category==null?"":item.category;
+        if(cat.contains("texture"))return "Texturas";
+        if(cat.contains("track")||".dkrmap".equals(item.extension))return "Pistas";
+        if(cat.contains("legacy")||".xdelta".equals(item.extension))return "Legacy";
+        return "Mods";
+    }
+
+    private void renderStore(){
+        if(storeList==null||dismissed)return;
+        storeList.removeAllViews();
+        if(storeItems==null){
+            if(storeSummary!=null&&!storeLoading)storeSummary.setText("Abre la tienda para cargar el catálogo.");
+            return;
+        }
+        String query=storeSearch==null?"":storeSearch.getText().toString().trim().toLowerCase(Locale.ROOT);
+        List<ModStoreClient.Item> visible=new ArrayList<>();
+        for(ModStoreClient.Item item:storeItems){
+            if(!"Todos".equals(storeFilter)&&!storeFilter.equals(storeBucket(item)))continue;
+            if(!query.isEmpty()&&!(item.title+" "+item.author+" "+item.summary).toLowerCase(Locale.ROOT).contains(query))continue;
+            visible.add(item);
+        }
+        Collections.sort(visible,(a,b)->{
+            int byLevel=Integer.compare(b.compatibilityLevel(),a.compatibilityLevel());
+            return byLevel!=0?byLevel:a.title.compareToIgnoreCase(b.title);
+        });
+        Set<String> installedNames=new HashSet<>();
+        for(InstalledPack pack:contentPacksSnapshot)installedNames.add(pack.file.getName().toLowerCase(Locale.ROOT));
+        if(storeSummary!=null)storeSummary.setText("Catálogo: "+storeItems.size()+" elemento(s) · mostrando "+visible.size()
+            +("Todos".equals(storeFilter)?"":" en "+storeFilter)+".");
+        int shown=0;
+        for(ModStoreClient.Item item:visible){
+            if(shown>=60){
+                MobileUi.text(storeList,"…y "+(visible.size()-shown)+" más. Usa el buscador o los filtros para acotar.",12).setTextColor(MobileUi.MUTED);
+                break;
+            }
+            addStoreRow(item,installedNames,shown++);
+        }
+        if(visible.isEmpty())MobileUi.text(storeList,"Nada coincide con ese filtro o búsqueda.",12).setTextColor(MobileUi.MUTED);
+    }
+
+    private void addStoreRow(ModStoreClient.Item item,Set<String> installedNames,int index){
+        LinearLayout card=MobileUi.card(game);
+        LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2);
+        cardLp.bottomMargin=MobileUi.dp(game,8);
+        storeList.addView(card,cardLp);
+        LinearLayout row=new LinearLayout(game);row.setOrientation(LinearLayout.HORIZONTAL);
+        card.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        ImageView cover=new ImageView(game);
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cover.setBackground(MobileUi.panel(game,MobileUi.BACK));
+        LinearLayout.LayoutParams coverLp=new LinearLayout.LayoutParams(MobileUi.dp(game,84),MobileUi.dp(game,84));
+        coverLp.rightMargin=MobileUi.dp(game,10);
+        row.addView(cover,coverLp);
+        if(item.coverImageUrl!=null&&!item.coverImageUrl.isEmpty()){
+            final String url=item.coverImageUrl;
+            cover.setTag(url);
+            android.graphics.Bitmap cached=ModStoreClient.cachedCoverImage(url);
+            if(cached!=null)cover.setImageBitmap(cached);
+            else contentExecutor.execute(()->{
+                android.graphics.Bitmap bitmap=ModStoreClient.fetchCoverImage(game,url,MobileUi.dp(game,168),MobileUi.dp(game,168));
+                if(bitmap!=null)handler.post(()->{if(!dismissed&&url.equals(cover.getTag()))cover.setImageBitmap(bitmap);});
+            });
+        }
+        LinearLayout details=MobileUi.column(game);details.setPadding(0,0,MobileUi.dp(game,8),0);
+        row.addView(details,new LinearLayout.LayoutParams(0,-2,1f));
+        TextView name=MobileUi.text(details,item.title,14);
+        name.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        String meta=storeBucket(item)+" · por "+item.author+(item.version==null||item.version.isEmpty()?"":" · v"+item.version)+(item.downloads>0?" · ⬇ "+item.downloads:"");
+        MobileUi.text(details,meta,11).setTextColor(MobileUi.ACCENT);
+        TextView summary=MobileUi.text(details,item.summary,11);summary.setTextColor(MobileUi.MUTED);summary.setMaxLines(3);
+        TextView compat=MobileUi.text(details,item.compatibilityLabel(),10);
+        compat.setTextColor(item.compatibilityLevel()==2?0xff86efac:item.compatibilityLevel()==1?0xffffc27a:0xffffb4b4);
+        LinearLayout actions=new LinearLayout(game);actions.setOrientation(LinearLayout.VERTICAL);
+        row.addView(actions,new LinearLayout.LayoutParams(MobileUi.dp(game,104),-2));
+        boolean already=installedNames.contains((item.title+".zip").toLowerCase(Locale.ROOT));
+        Button install=MobileUi.button(actions,already?"Reinstalar":"Instalar",()->installStoreItem(item));
+        styleContentAction(install,item.canInstall());
+        if(!item.canInstall()){
+            install.setEnabled(false);install.setText("No instalable");
+            String reason=item.unsupportedReason();
+            if(reason!=null&&!reason.isEmpty())MobileUi.text(details,reason,10).setTextColor(MobileUi.MUTED);
+        }
+        MobileUi.enter(card,index);
+    }
+
+    private void installStoreItem(ModStoreClient.Item item){
+        // Game-owned background thread: leaving settings and playing on
+        // does not cancel the download or the install.
+        showContentSubpage(storeBucket(item).equals("Texturas")?2:storeBucket(item).equals("Pistas")?3:storeBucket(item).equals("Legacy")?4:1);
+        game.downloadAndInstallStoreItem(item);
+    }
+
+    // ---------- Escaneo de carpeta de mods ----------
+
+    private void scanExternalModsFolder(){
+        File dir=game.externalModsDir();
+        List<GameActivity.ScannedMod> found=new ArrayList<>();
+        if(dir!=null){
+            File[] files=dir.listFiles();
+            if(files!=null){
+                Arrays.sort(files,(a,b)->a.getName().compareToIgnoreCase(b.getName()));
+                for(File file:files){
+                    if(!file.isFile())continue;
+                    String lower=file.getName().toLowerCase(Locale.ROOT);
+                    if(lower.endsWith(".zip")||lower.endsWith(".dkrmap")||lower.endsWith(".xdelta")||lower.endsWith(".vcdiff"))
+                        found.add(new GameActivity.ScannedMod(file));
+                }
+            }
+        }
+        String where=dir==null?"carpeta de mods no disponible":dir.getAbsolutePath();
+        renderScanResults(found,"Carpeta de mods de la app:\n"+where
+            +"\nCopia ahí tus archivos con el explorador del teléfono y vuelve a escanear, o elige otra carpeta.");
+    }
+
+    /** Results from the folder picker (GameActivity walk). */
+    void showScannedMods(List<GameActivity.ScannedMod> found){
+        renderScanResults(found==null?new ArrayList<>():found,"Carpeta elegida por ti.");
+    }
+
+    private void renderScanResults(List<GameActivity.ScannedMod> found,String sourceLabel){
+        if(scanCard==null||dismissed)return;
+        lastScan=new ArrayList<>(found);
+        scanCard.setVisibility(View.VISIBLE);
+        scanSummary.setText(sourceLabel+"\nEncontrados: "+found.size()+" archivo(s) instalable(s).");
+        scanResultsList.removeAllViews();
+        int index=0;
+        for(GameActivity.ScannedMod mod:found){
+            LinearLayout row=new LinearLayout(game);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+            scanResultsList.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            LinearLayout details=MobileUi.column(game);details.setPadding(0,0,MobileUi.dp(game,8),0);
+            row.addView(details,new LinearLayout.LayoutParams(0,-2,1f));
+            TextView name=MobileUi.text(details,mod.name,13);
+            name.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+            String lower=mod.name.toLowerCase(Locale.ROOT);
+            String kind=lower.endsWith(".xdelta")||lower.endsWith(".vcdiff")?"Parche Legacy"
+                :lower.endsWith(".dkrmap")?"Pista DKR-R":"Paquete ZIP (mod o texturas)";
+            String size=mod.size>0?" · "+android.text.format.Formatter.formatShortFileSize(game,mod.size):"";
+            MobileUi.text(details,kind+size,11).setTextColor(MobileUi.MUTED);
+            Button install=MobileUi.button(row,"Instalar",()->{setFloatingTitle(mod.name);game.installScannedMod(mod);});
+            styleContentAction(install,true);
+            install.setLayoutParams(new LinearLayout.LayoutParams(MobileUi.dp(game,104),MobileUi.dp(game,40)));
+            MobileUi.enter(row,index++);
+        }
+        if(found.isEmpty())
+            MobileUi.text(scanResultsList,"No hay archivos .zip, .dkrmap ni .xdelta en esa carpeta todavía.",12).setTextColor(MobileUi.MUTED);
+        showContentSubpage(1);
+        MobileUi.enter(scanCard,0);
     }
 
     /** Lifecycle hooks retained for GameActivity compatibility; there is no in-game store view. */
@@ -741,7 +1104,7 @@ final class GameSettings {
         legacyImportStatus=MobileUi.text(head,pendingLegacyStatus.isEmpty()?"ESTADO XDELTA · pendiente de verificar. La base y la salida se confirmarán al importar.":pendingLegacyStatus,12);
         legacyImportStatus.setPadding(MobileUi.dp(game,9),MobileUi.dp(game,7),MobileUi.dp(game,9),MobileUi.dp(game,7));
         applyLegacyStatusStyle();
-        MobileUi.button(head,"＋  Importar parche XDelta / VCDIFF / ZIP",game::importLegacyPatch);
+        MobileUi.text(head,"Para añadir un parche usa el botón «＋ Instalar mod» de arriba: detecta el XDelta automáticamente.",11).setTextColor(MobileUi.MUTED);
         MobileUi.button(head,"↩  Desactivar Legacy y volver a ROM original",()->confirmDeactivateLegacy());
         legacySummary=MobileUi.text(head,"Buscando ROMs de trabajo Legacy…",12);legacySummary.setTextColor(MobileUi.MUTED);
         legacyModsList=MobileUi.column(game);panel.addView(legacyModsList,new LinearLayout.LayoutParams(-1,-2));
@@ -841,15 +1204,15 @@ final class GameSettings {
                 if(modsSummary!=null)modsSummary.setText("ZIP inspeccionados: "+allArchives+" · mods compatibles: "+modCount);
                 if(texturesSummary!=null)texturesSummary.setText("Paquetes de texturas: "+textureCount+" · PNG Rice reconocidos: "+riceCount);
                 if(tracksSummary!=null)tracksSummary.setText("Pistas instaladas: "+tracks.size());
-                if(installedModsList.getChildCount()==0)MobileUi.text(installedModsList,"Todavía no hay mods instalados. Importa un ZIP con pack.ini; también puede incluir texturas y archivos auxiliares.",12).setTextColor(MobileUi.MUTED);
-                if(installedTexturesList.getChildCount()==0)MobileUi.text(installedTexturesList,"Todavía no hay texturas Rice / GLideN64 compatibles instaladas.",12).setTextColor(MobileUi.MUTED);
-                if(tracks.isEmpty())MobileUi.text(installedTracksList,"Todavía no hay pistas DKR-R instaladas. Importa un ZIP contenedor o un archivo .dkrmap válido.",12).setTextColor(MobileUi.MUTED);
+                if(installedModsList.getChildCount()==0)MobileUi.text(installedModsList,"Todavía no hay mods instalados. Pulsa «＋ Instalar mod», entra en la Tienda o escanea tu carpeta de mods.",12).setTextColor(MobileUi.MUTED);
+                if(installedTexturesList.getChildCount()==0)MobileUi.text(installedTexturesList,"Todavía no hay texturas Rice / GLideN64 instaladas. Instala un pack con «＋ Instalar mod» o desde la Tienda → Texturas.",12).setTextColor(MobileUi.MUTED);
+                if(tracks.isEmpty())MobileUi.text(installedTracksList,"Todavía no hay pistas DKR-R instaladas. Instala una con «＋ Instalar mod» o desde la Tienda → Pistas.",12).setTextColor(MobileUi.MUTED);
             });
         });
     }
 
     private void addTrackRow(DkrTrackPackManager.TrackInfo track) {
-        LinearLayout card=MobileUi.card(game);installedTracksList.addView(card,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout card=MobileUi.card(game);installedTracksList.addView(card,new LinearLayout.LayoutParams(-1,-2));MobileUi.enter(card,installedTracksList.getChildCount());
         LinearLayout row=new LinearLayout(game);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);card.addView(row,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout details=MobileUi.column(game);details.setPadding(0,0,MobileUi.dp(game,8),0);row.addView(details,new LinearLayout.LayoutParams(0,-2,1f));
         TextView name=MobileUi.text(details,track.name,14);name.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
@@ -868,7 +1231,7 @@ final class GameSettings {
     }
 
     private void addContentPackRow(LinearLayout destination,File archive,String kindLabel,ContentPackManager.Inspection inspection,String error) {
-        LinearLayout card=MobileUi.card(game);destination.addView(card,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout card=MobileUi.card(game);destination.addView(card,new LinearLayout.LayoutParams(-1,-2));MobileUi.enter(card,destination.getChildCount());
         LinearLayout row=new LinearLayout(game);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);card.addView(row,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout details=MobileUi.column(game);details.setPadding(0,0,MobileUi.dp(game,8),0);row.addView(details,new LinearLayout.LayoutParams(0,-2,1f));
         TextView name=MobileUi.text(details,archive.getName(),13);name.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
@@ -1068,8 +1431,53 @@ final class GameSettings {
         refreshContentPacks();status.setText("Paquete restaurado como "+target.getName()+". Revisa dependencias y pulsa Reiniciar para reconstruir las capas.");
     }
 
+    /** Name shown in the floating download/install bar. */
+    void setFloatingTitle(String name){
+        if(name!=null&&!name.trim().isEmpty())floatingTitle=name.trim();
+        if(floatingName!=null)floatingName.setText(floatingTitle);
+    }
+
+    private void showFloatingBar(String stage,long current,long total){
+        if(floatingBar==null||dismissed)return;
+        handler.removeCallbacks(hideFloatingBar);
+        floatingName.setText(floatingTitle);
+        String detail=stage==null?"":stage;
+        if(total>0)detail=detail+" · "+(int)Math.max(0,Math.min(100,(current/(double)total)*100.0))+" %";
+        floatingStage.setText(detail);
+        if(total<=0){floatingProgress.setIndeterminate(true);}
+        else{floatingProgress.setIndeterminate(false);
+            floatingProgress.setProgress((int)Math.max(0,Math.min(1000,(current/(double)total)*1000.0)));}
+        if(floatingBar.getVisibility()!=View.VISIBLE){
+            floatingBar.setVisibility(View.VISIBLE);
+            floatingBar.setAlpha(0f);floatingBar.setTranslationY(-MobileUi.dp(game,46));
+            floatingBar.animate().cancel();
+            floatingBar.animate().alpha(1f).translationY(0f).setDuration(260)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.2f)).start();
+        }
+        String lower=detail.toLowerCase(Locale.ROOT);
+        if(lower.startsWith("error")||lower.contains("terminada")||lower.contains("instalado")
+                ||lower.contains("no se pudo")||lower.contains("no aplicado")||lower.contains("cancelada")
+                ||lower.contains("falló")||lower.contains("incompatible"))
+            handler.postDelayed(hideFloatingBar,2800);
+    }
+
+    /** Terminal state from the background installer: bar always closes. */
+    void finishFloatingBar(boolean success,String message){
+        if(dismissed)return;
+        showFloatingBar(success?"Instalación terminada":"No se instaló",1,1);
+        handler.removeCallbacks(hideFloatingBar);
+        handler.postDelayed(hideFloatingBar,success?2200:3200);
+        if(contentImportStatus!=null)
+            contentImportStatus.setText(success?"Instalación terminada. Pulsa «Reiniciar y aplicar» para cargarlo."
+                :"No se instaló: "+message);
+        if(contentImportProgress!=null){contentImportProgress.setIndeterminate(false);
+            contentImportProgress.setProgress(success?1000:0);}
+    }
+
     void updateContentImportProgress(String stage,long current,long total) {
-        if(dismissed || contentImportStatus==null || contentImportProgress==null)return;
+        if(dismissed)return;
+        showFloatingBar(stage,current,total);
+        if(contentImportStatus==null || contentImportProgress==null)return;
         contentImportStatus.setText(stage + (total>0?" · "+android.text.format.Formatter.formatShortFileSize(game,current)+" / "+android.text.format.Formatter.formatShortFileSize(game,total):" · "+android.text.format.Formatter.formatShortFileSize(game,Math.max(0L,current))));
         contentImportProgress.setVisibility(View.VISIBLE);
         int cardValue=total<=0?-1:(current>=total?1000:(int)Math.max(0,Math.min(1000,(current/(double)total)*1000.0)));
@@ -1146,13 +1554,13 @@ final class GameSettings {
         for(String key:pages.keySet()) {
             View page=(View)pages.get(key).getParent();boolean active=key.equals(name);
             page.animate().cancel();
-            if(active){page.setVisibility(View.VISIBLE);if(changed){page.setAlpha(.75f);page.setTranslationX(MobileUi.dp(game,7));page.animate().alpha(1f).translationX(0).setDuration(170).start();}else{page.setAlpha(1f);page.setTranslationX(0);}}
-            else{page.setVisibility(View.GONE);page.setAlpha(1f);page.setTranslationX(0);}
+            if(active){page.setVisibility(View.VISIBLE);if(changed){page.setAlpha(0f);page.setTranslationX(MobileUi.dp(game,16));page.setScaleX(.992f);page.setScaleY(.992f);page.animate().alpha(1f).translationX(0).scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}else{page.setAlpha(1f);page.setTranslationX(0);page.setScaleX(1f);page.setScaleY(1f);}}
+            else{page.setVisibility(View.GONE);page.setAlpha(1f);page.setTranslationX(0);page.setScaleX(1f);page.setScaleY(1f);}
             Button tab=tabs.get(key);tab.animate().cancel();tab.setSelected(active);
             tab.setTextColor(active?MobileUi.TEXT:MobileUi.MUTED);Integer iconId=tabIconIds.get(key);if(iconId!=null)setStartIcon(tab,iconId,active?MobileUi.TEXT:MobileUi.MUTED);
             tab.setBackground(active?MobileUi.rounded(0xff35245f):MobileUi.rounded(MobileUi.CARD));
             tab.setElevation(active?MobileUi.dp(game,2):0);
-            tab.animate().scaleX(active?1.025f:1f).scaleY(active?1.025f:1f).setDuration(140).start();
+            tab.animate().scaleX(active?1.03f:1f).scaleY(active?1.03f:1f).setDuration(200).setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
         }
     }
     private void revealDisclosure(LinearLayout body) {
@@ -1166,7 +1574,7 @@ final class GameSettings {
     private void toggle(LinearLayout box,String label,String key,boolean fallback) {
         Switch s=new Switch(game); s.setText(label); s.setTextColor(MobileUi.TEXT);
         MobileUi.tintSwitch(s); s.setMinHeight(MobileUi.dp(game,48)); s.setPadding(0,MobileUi.dp(game,8),0,MobileUi.dp(game,8)); s.setChecked(prefs.flag(key,fallback));
-        s.setOnCheckedChangeListener((b,value) -> { prefs.put(key,value); game.applyMobile(); markLocalSettingsChanged(); }); box.addView(s);
+        s.setOnCheckedChangeListener((b,value) -> { prefs.put(key,value); game.applyMobile(); markLocalSettingsChanged(); b.animate().cancel(); b.setScaleX(.97f); b.setScaleY(.97f); b.animate().scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start(); }); box.addView(s);
     }
     private void mobileSlider(LinearLayout box,String label,String key,int fallback,int min,int max) {
         TextView t=MobileUi.text(box,label+": "+prefs.number(key,fallback)+" %",15);

@@ -61,6 +61,15 @@ final class NativeQuickMatchService {
         long nextRequestAt = 0;
         String playerName = cleanPlayerName(game.prefsForNativeQuickMatch().data.optString("p2pPlayerName",
             game.prefsForNativeQuickMatch().data.optString("onlineName", "Jugador")));
+        // Parche V4.9: cada jugador tiene una identificación propia y estable.
+        // Se genera una sola vez y queda guardada; el servidor la devuelve en
+        // la lista de la sala para distinguir anfitrión e invitados.
+        String playerId = game.prefsForNativeQuickMatch().data.optString("p2pPlayerId", "");
+        if (!playerId.matches("[A-Za-z0-9-]{8,64}")) {
+            playerId = java.util.UUID.randomUUID().toString();
+            game.prefsForNativeQuickMatch().put("p2pPlayerId", playerId);
+            game.savePrefs();
+        }
 
         try { fingerprint = game.multiplayerRomFingerprint(); }
         catch (Throwable ex) { failure = "No se pudo verificar la ROM activa."; }
@@ -84,25 +93,26 @@ final class NativeQuickMatchService {
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
             } catch (Exception ex) {
+                // Parche V4.9: que el servidor no responda al despertar ya NO
+                // cancela la búsqueda. Se anota el motivo y el bucle sigue
+                // reintentando durante toda la cuenta atrás de 60 s.
                 failure = InternetRoomApi.conciseError(ex);
             }
         }
         // Give the user a full minute of visible lobby time after local preflight,
         // even when hashing a large ROM takes a few seconds.
         final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SEARCH_MS);
-        final boolean preflightFailed = !failure.isEmpty();
+        // Parche V4.9: se elimina la salida instantánea por preflight. Antes,
+        // con el servidor caído/404, la búsqueda terminaba en ~1 s y el
+        // jugador veía una cancelación inmediata en vez de una búsqueda.
 
         while (!cancelled.get() && !Thread.currentThread().isInterrupted() && System.nanoTime() < deadline) {
-            // V4.8: a failed preflight (bad ROM or unreachable signaling server)
-            // ends the search at once instead of spinning the full countdown.
-            // Transient poll errors inside the loop keep the retry behaviour.
-            if (preflightFailed) break;
             long remainingMs = Math.max(0L, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()));
             int seconds = (int)Math.min(60, (remainingMs + 999L) / 1000L);
             int playersNow = result == null ? 1 : Math.max(1, result.optInt("players", 1));
             publishFor(cancelled, SEARCHING, seconds, playersNow, maxPlayers, failure.isEmpty() ? "BUSCANDO JUGADOR" : failure);
 
-            if (!networkBlocked && failure.isEmpty() && System.nanoTime() >= nextRequestAt) {
+            if (!networkBlocked && System.nanoTime() >= nextRequestAt) {
                 try {
                     if (!healthChecked) {
                         JSONObject health = InternetRoomApi.getBounded(base, "/health", 1500, 1800);
@@ -113,9 +123,9 @@ final class NativeQuickMatchService {
                         healthChecked = true;
                     }
                     JSONObject payload = InternetRoomApi.object(
-                        "build", "4.8", "mode", "race", "region", region,
+                        "build", "4.9", "mode", "race", "region", region,
                         "maxPlayers", String.valueOf(maxPlayers), "romFingerprint", fingerprint,
-                        "playerName", playerName);
+                        "playerName", playerName, "playerId", playerId);
                     if (relayLatencies.length() > 0) payload.put("relayLatencies", relayLatencies);
                     if (result != null && !token.isEmpty()) payload.put("token", token);
                     result = InternetRoomApi.postBounded(base, "/v1/matchmaking/quick", payload, 1800, 2300,
@@ -139,6 +149,14 @@ final class NativeQuickMatchService {
                         }
                         if (!fingerprint.toLowerCase(Locale.ROOT).equals(confirmedRom)) {
                             throw new IOException("El servidor no confirmó la misma ROM. No se iniciará la partida.");
+                        }
+                        org.json.JSONArray roomPlayers = result.optJSONArray("roomPlayers");
+                        if (roomPlayers != null && roomPlayers.length() > 0) {
+                            boolean selfListed = false;
+                            for (int i = 0; i < roomPlayers.length(); i++) {
+                                if (playerId.equals(roomPlayers.optJSONObject(i) == null ? "" : roomPlayers.optJSONObject(i).optString("id", ""))) { selfListed = true; break; }
+                            }
+                            if (!selfListed) throw new IOException("La sala confirmada no incluye tu identificación de jugador.");
                         }
                         final boolean[] configured = {false};
                         final boolean[] allowConfiguration = {true};

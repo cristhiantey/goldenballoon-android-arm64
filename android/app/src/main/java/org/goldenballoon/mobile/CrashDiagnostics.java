@@ -152,8 +152,9 @@ final class CrashDiagnostics {
                 session.put("reportFile", REPORT_FILE);
             } catch (Exception ignored) {}
             writeJson(c, SESSION_FILE, session);
-            boolean downloaded = writeDownloads(c, report);
-            android.util.Log.w("GoldenBalloon", "Se generó informe de cierre inesperado; causa exacta=" + !session.optString("exception").isEmpty() + ", Descargas=" + downloaded);
+            // Internal only: one rotating report file, replaced by the next
+            // incident. Nothing is written to Downloads.
+            android.util.Log.w("GoldenBalloon", "Se generó informe interno de cierre inesperado; causa exacta=" + !session.optString("exception").isEmpty());
             return true;
         }
     }
@@ -231,7 +232,7 @@ final class CrashDiagnostics {
 
     private static String createReport(Context c, JSONObject s, String cause) {
         StringBuilder out = new StringBuilder(8192);
-        out.append("Golden Balloon — informe de diagnóstico V4.8\n")
+        out.append("Golden Balloon — informe de diagnóstico V4.9\n")
             .append("Generado: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.ROOT).format(new Date())).append('\n')
             .append("Sesión: ").append(s.optString("sessionId", "desconocida")).append('\n')
             .append("Versión: ").append(s.optString("versionName", "desconocida")).append(" (versionCode ").append(s.optLong("versionCode", -1)).append(")\n")
@@ -358,32 +359,6 @@ final class CrashDiagnostics {
         } catch (Exception ignored) {}
     }
     private static void deleteQuietly(File file) { try { if (file.isFile()) file.delete(); } catch (RuntimeException ignored) {} }
-
-    private static boolean writeDownloads(Context c, String report) {
-        if (Build.VERSION.SDK_INT < 29) return false;
-        Uri uri = null;
-        try {
-            ContentValues values = new ContentValues();
-            String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
-            values.put(MediaStore.MediaColumns.DISPLAY_NAME, "GoldenBalloon-crash-report-" + stamp + ".txt");
-            values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/GoldenBalloon");
-            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-            uri = c.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-            if (uri == null) return false;
-            try (OutputStream stream = c.getContentResolver().openOutputStream(uri, "w")) {
-                if (stream == null) throw new java.io.IOException("No se abrió el destino de Descargas");
-                stream.write(report.getBytes(StandardCharsets.UTF_8)); stream.flush();
-            }
-            ContentValues ready = new ContentValues(); ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            c.getContentResolver().update(uri, ready, null, null);
-            return true;
-        } catch (Exception e) {
-            if (uri != null) try { c.getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
-            android.util.Log.w("GoldenBalloon", "Descargas no disponible; informe queda en almacenamiento interno", e);
-            return false;
-        }
-    }
 
     private static boolean processAlive(Context c, int pid) {
         try {

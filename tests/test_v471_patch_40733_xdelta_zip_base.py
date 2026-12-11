@@ -48,7 +48,7 @@ def test_release_identity_advances_without_changing_package_or_visible_version()
     manifest = read("android/app/src/main/AndroidManifest.xml")
     assert 'GB_VERSION_CODE="${GB_VERSION_CODE:-40736}"' in build
     assert "GB_VERSION_CODE <= 40735" in build
-    assert "os.environ.get('GB_VERSION_CODE','40800')" in packager
-    assert "int(version_code) <= 40799" in packager
+    assert "os.environ.get('GB_VERSION_CODE','40900')" in packager
+    assert "int(version_code) <= 40899" in packager
     assert "GB_VERSION_NAME:-V4.7.1" in build
     assert "root.set('package','org.goldenballoon.mobile')" in packager

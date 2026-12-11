@@ -40,7 +40,7 @@ assert "normalizeRelayLatencies" in server and "estimatedLatencyMs" in server
 assert "room.queueKey" in server and "{global:true}" in server
 assert "measureRelayLatencies(String base)" in api and "new InetSocketAddress(host, port)" in api
 assert "measureRelayLatencies(base)" in settings
-assert "GB_VERSION_CODE','40800'" in packager and "GB_VERSION_NAME','V4.8'" in packager
+assert "GB_VERSION_CODE','40900'" in packager and "GB_VERSION_NAME','V4.9'" in packager
 assert 'GB_VERSION_CODE:-40736' in build and 'GB_VERSION_CODE <= 40735' in build
 assert "versionCode=40705" in notes and "versionName=V4.7" in notes
 print("PASS: V4.7 patch 40705 static contracts (selector lifetime, rocket nozzle, hidden runner, P2P code flow, relay scoring, metadata).")
