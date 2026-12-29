@@ -52,10 +52,17 @@ function(gb_delta_lzma)
     set(XZ_TOOL_SCRIPTS OFF)
     set(XZ_TOOL_SYMLINKS OFF)
     set(XZ_DOC OFF)
+    # DOWNLOAD_EXTRACT_TIMESTAMP was added in CMake 3.24. Older CMake (e.g. 3.22,
+    # the version bundled with the Android SDK) swallows the unknown keyword into
+    # URL_HASH and fails with a misleading "malformed hash" error.
+    set(_gb_delta_xz_extract_args "")
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
+        set(_gb_delta_xz_extract_args DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    endif()
     FetchContent_Declare(gb_delta_xz
         URL https://codeload.github.com/tukaani-project/xz/tar.gz/refs/tags/v5.8.1
         URL_HASH SHA256=bdbc23fbf9098843357e71e49685724fda2c320c29cb1b25fd90505f14bb0b3d
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+        ${_gb_delta_xz_extract_args})
     FetchContent_MakeAvailable(gb_delta_xz)
     set(_gb_delta_lzma_api "${gb_delta_xz_SOURCE_DIR}/src/liblzma/api" PARENT_SCOPE)
 endfunction()
