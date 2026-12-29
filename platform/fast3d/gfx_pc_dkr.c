@@ -113,6 +113,7 @@
 #define DKR_MAX_BUFFERED   2048        /* triangles buffered before a flush   */
 #define DKR_VBO_STRIDE_MAX 32          /* floats per vertex (generous)        */
 #define DKR_DL_MAX_DEPTH   16          /* nested G_DL / G_DMADL recursion cap */
+#define DKR_DL_MAX_ZERO_RUN 4096      /* consecutive all-zero commands before a walk gives up */
 #define DKR_FONT_UPSCALE   4
 
 enum { DKR_PRESENTATION_PARTICLE_KIND_POINT = 4 };
@@ -5373,6 +5374,7 @@ static void dkr_scan_overlay_order(Gfx *cmd, int depth, int limit,
                                    DkrOverlayScan *scan) {
     Gfx *start;
     long safety = 0;
+    long zero_run = 0;
 
     if (cmd == NULL || scan == NULL || depth >= DKR_DL_MAX_DEPTH) {
         return;
@@ -5394,6 +5396,16 @@ static void dkr_scan_overlay_order(Gfx *cmd, int depth, int limit,
             return;
         }
 
+        /* A display list never contains thousands of consecutive all-zero
+         * (G_SPNOOP) commands. Memory like that is unwritten, not a list, so stop
+         * instead of walking the whole safety limit of 4,000,000 commands. */
+        if (cmd->words.w0 == 0 && cmd->words.w1 == 0) {
+            if (++zero_run > DKR_DL_MAX_ZERO_RUN) {
+                return;
+            }
+        } else {
+            zero_run = 0;
+        }
         uint8_t op = (uint8_t)C0(cmd, 24, 8);
         /* Stop where the interpreter stops. This switch reads only the commands
          * that decide draw-space ordering and ignores every other opcode, so
@@ -5851,6 +5863,7 @@ static void dkr_capture_uv_scroll_endpoints(const Triangle *next,
 static bool dkr_scan_future_deformations(Gfx *cmd, int depth, int limit) {
     Gfx *start;
     long safety = 0;
+    long zero_run = 0;
 
     if (cmd == NULL || depth >= DKR_DL_MAX_DEPTH) {
         return false;
@@ -5867,6 +5880,16 @@ static bool dkr_scan_future_deformations(Gfx *cmd, int depth, int limit) {
             dkr_dl_fault("future-deformation scan reached an unaligned display-list command",
                          cmd, depth);
             return false;
+        }
+        /* A display list never contains thousands of consecutive all-zero
+         * (G_SPNOOP) commands. Memory like that is unwritten, not a list, so stop
+         * instead of walking the whole safety limit of 4,000,000 commands. */
+        if (cmd->words.w0 == 0 && cmd->words.w1 == 0) {
+            if (++zero_run > DKR_DL_MAX_ZERO_RUN) {
+                return false;
+            }
+        } else {
+            zero_run = 0;
         }
         switch ((uint8_t)C0(cmd, 24, 8)) {
             case G_DL: {
@@ -6772,6 +6795,7 @@ static void dkr_run_dl(Gfx *cmd, int depth, int limit) {
     }
     Gfx *start = cmd;
     long safety = 0;
+    long zero_run = 0;
 
     for (;;) {
         if (limit > 0 && (cmd - start) >= limit) return;
@@ -6794,6 +6818,17 @@ static void dkr_run_dl(Gfx *cmd, int depth, int limit) {
             dkr_dl_fault("display list reached an unaligned command", cmd,
                          depth);
             return;
+        }
+        /* A display list never contains thousands of consecutive all-zero
+         * (G_SPNOOP) commands. Memory like that is unwritten, not a list, so stop
+         * instead of walking the whole safety limit of 4,000,000 commands. */
+        if (cmd->words.w0 == 0 && cmd->words.w1 == 0) {
+            if (++zero_run > DKR_DL_MAX_ZERO_RUN) {
+                dkr_dl_fault("unterminated display list", cmd, depth);
+                return;
+            }
+        } else {
+            zero_run = 0;
         }
         uint8_t op = (uint8_t)C0(cmd, 24, 8);
         if (census) {
