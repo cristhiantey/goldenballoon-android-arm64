@@ -7,28 +7,15 @@ Microsoft. Lee **`DISCLAIMER.md`** antes de usarlo.
 
 > **Este repositorio no contiene la ROM ni ningún asset del juego original**
 > (sin texturas, música, modelos, fuentes ni datos de niveles). Para jugar
-> necesitas tu propia copia legal del juego, que la app lee en tu dispositivo.
-> La comprobación `tools/check_no_rom.sh` garantiza que el árbol está limpio.
+> necesitas tu propia copia legítima del juego, que la app lee en tu
+> dispositivo.
 
 ## Versión actual: 5.0
 
-> **Golden Balloon 5.0** ya está disponible en la sección
-> [Releases](https://github.com/cristhiantey/goldenballoon-android-arm64/releases),
-> donde están los cambios completos de esta versión. El proyecto no incluye
-> assets ni ROM: necesitas tu copia legítima del juego.
+Descarga la versión actual y consulta sus cambios en la sección
+[Releases](https://github.com/cristhiantey/goldenballoon-android-arm64/releases).
 
-- **Interfaz premium violeta**, con la misma estructura de siempre y 37
-  iconos vectoriales nuevos.
-- **Desplegables suaves**, sin el fondo blanco de versiones anteriores.
-- **Idiomas**: español, inglés y portugués, con detección automática o
-  elección manual.
-- **Bienvenida de novedades** al actualizar, con aviso y descarga de la
-  actualización dentro de la propia app.
-- **Partida rápida** contra jugadores al azar y **sala con amigos** por
-  código.
-- **Multijugador online EXPERIMENTAL**, con servidor propio: puede fallar.
-  Para encontrarse, todas las personas deben usar la misma versión y la
-  misma ROM.
+El multijugador online es **experimental** y puede fallar.
 
 ## Imágenes de la interfaz
 
@@ -39,14 +26,6 @@ Microsoft. Lee **`DISCLAIMER.md`** antes de usarlo.
 ![Online P2P](docs/images/03-online-p2p.png)
 
 ![Iconos vectoriales](docs/images/04-iconos-vectoriales.png)
-
-## Multijugador online
-
-El multijugador online es **experimental** y puede fallar. Incluye partida
-rápida contra jugadores al azar y sala con amigos por código, con servidor
-propio creado para el proyecto. Para encontrarse, todas las personas deben
-usar la misma versión de la app y la misma ROM. El modo LAN/local sigue
-funcionando sin servidor.
 
 ## Compilar (Android)
 
@@ -63,14 +42,11 @@ export GB_SIGNING_STORE_PASSWORD='…'   # nunca en el repositorio
 bash tools/android/build_v48.sh
 ```
 
-La clave privada de firma **nunca** se incluye en este repositorio. Desde la
-V4.8 el proyecto usa una única clave permanente: todas las actualizaciones
-firmadas con ella se instalan encima de la anterior sin error de firma.
+La clave privada de firma **nunca** se incluye en este repositorio.
 
 ## Estructura
 
-- `game/` — código descompilado del juego (términos del proyecto upstream,
-  ver `NOTICE.md` / `THIRD_PARTY.md`).
+- `game/` — código descompilado del juego (ver `NOTICE.md` / `THIRD_PARTY.md`).
 - `platform/` — capa nativa del port (render, audio, entrada, red, Android).
 - `android/` — app Android (Java) y menú/hub del sistema.
 - `server/p2p-signaling/` — servidor de emparejamiento (Node, sin
@@ -93,7 +69,3 @@ en `NOTICE.md`.
   contribuidores).
 - Desarrollo realizado por el autor con la ayuda de la inteligencia
   artificial.
-
-Se invita a la comunidad a crear sus propias versiones y mejoras a partir de
-este código, respetando `DISCLAIMER.md` y sin distribuir nunca la ROM ni
-assets del juego original.
