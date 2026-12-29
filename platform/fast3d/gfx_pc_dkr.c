@@ -1651,6 +1651,118 @@ static inline void *dkr_retain_resolved_pointer(void *resolved) {
     return resolved;
 }
 
+#if UINTPTR_MAX == UINT32_MAX && defined(__ANDROID__)
+#include <dlfcn.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+/* 32-bit Android: a display-list word is 32 bits wide, but the game stores host
+ * pointers either unflipped ((u32)p) or flipped (OS_K0_TO_PHYSICAL, p ^ 0x80000000),
+ * and both aliases can be mapped: the other half of the address space usually
+ * holds the Java/ART heap. Rank each alias by the kind of memory it points into
+ * (from /proc/self/maps) and prefer the more "native" one:
+ *   2 = a loaded shared library (.data/.bss of libmain.so, even when it is mapped
+ *       straight out of the APK), 1 = other native memory (malloc, mmap, arena),
+ *   0 = Java/ART, -1 = not mapped or not readable. */
+#define DKR_HOST_REGION_MAX 4096
+#define DKR_HOST_REGION_REFRESH_MS 2000.0
+
+typedef struct {
+    uintptr_t lo, hi;
+    signed char rank;
+} DkrHostRegion;
+
+static DkrHostRegion dkr_host_regions[DKR_HOST_REGION_MAX];
+static int dkr_host_region_count;
+static double dkr_host_regions_ms;
+
+static double dkr_host_now_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec * 1000.0 + (double)t.tv_nsec / 1.0e6;
+}
+
+static bool dkr_host_name_is_java(const char *name) {
+    return strstr(name, "dalvik") || strstr(name, ".art") || strstr(name, ".oat") ||
+           strstr(name, ".vdex") || strstr(name, ".odex") || strstr(name, ".dex") ||
+           strstr(name, ".apk") || strstr(name, ".jar") || strstr(name, "/framework/");
+}
+
+static void dkr_host_regions_load(void) {
+    FILE *f = fopen("/proc/self/maps", "r");
+    char line[600];
+    int n = 0;
+    if (f == NULL) {
+        return;
+    }
+    while (n < DKR_HOST_REGION_MAX && fgets(line, sizeof(line), f) != NULL) {
+        unsigned long lo, hi;
+        char perms[8];
+        int off = 0;
+        Dl_info di;
+        if (sscanf(line, "%lx-%lx %7s %*s %*s %*s %n", &lo, &hi, perms, &off) < 3 ||
+            off <= 0 || perms[0] != 'r') {
+            continue;
+        }
+        dkr_host_regions[n].lo = (uintptr_t)lo;
+        dkr_host_regions[n].hi = (uintptr_t)hi;
+        /* dladdr() succeeds for any address inside a loaded library's segments, so
+         * a base.apk mapping that carries libmain.so is native, not Java. */
+        dkr_host_regions[n].rank = dladdr((void *)lo, &di) != 0 ? 2
+                                   : dkr_host_name_is_java(line + off) ? 0 : 1;
+        n++;
+    }
+    fclose(f);
+    dkr_host_region_count = n;
+}
+
+static int dkr_host_region_rank(uintptr_t p) {
+    int lo = 0, hi = dkr_host_region_count - 1;
+    if (p < 4096u) {
+        return -1;
+    }
+    while (lo <= hi) {
+        const int mid = (lo + hi) / 2;
+        if (p < dkr_host_regions[mid].lo) {
+            hi = mid - 1;
+        } else if (p >= dkr_host_regions[mid].hi) {
+            lo = mid + 1;
+        } else {
+            return dkr_host_regions[mid].rank;
+        }
+    }
+    return -1;
+}
+
+/* Ranks two aliases of one token. The region table is reread (at most every 2 s,
+ * or when the decision could hinge on a region created after the last read). */
+static void dkr_alias_ranks(uintptr_t a, uintptr_t b, int *ra, int *rb) {
+    static unsigned calls;
+    if ((++calls & 4095u) == 0 &&
+        dkr_host_now_ms() - dkr_host_regions_ms >= DKR_HOST_REGION_REFRESH_MS) {
+        dkr_host_regions_load();
+        dkr_host_regions_ms = dkr_host_now_ms();
+    }
+    *ra = dkr_host_region_rank(a);
+    *rb = dkr_host_region_rank(b);
+    if (dkr_host_region_count == 0 || (*ra < 0 && *rb < 0) ||
+        (*ra == 0 && *rb < 0) || (*rb == 0 && *ra < 0)) {
+        const double now = dkr_host_now_ms();
+        if (dkr_host_region_count == 0 || now - dkr_host_regions_ms >= 50.0) {
+            dkr_host_regions_load();
+            dkr_host_regions_ms = now;
+            *ra = dkr_host_region_rank(a);
+            *rb = dkr_host_region_rank(b);
+        }
+    }
+}
+
+static bool dkr_host_addr_readable(uintptr_t p) {
+    return dkr_host_region_rank(p) >= 0;
+}
+#endif
+
 static inline void *dkr_resolve(uint32_t addr) {
     if (addr == 0) {
         return NULL;
@@ -1727,12 +1839,39 @@ static inline void *dkr_resolve(uint32_t addr) {
      * Keying this to pointer width, not Emscripten, gives every supported ILP32
      * host the same non-colliding token domains. */
     if (addr >= 0x80000000u) {
+#if defined(__ANDROID__)
+        /* The unflipped value may be the real pointer (e.g. a global in libmain.so
+         * above 2 GiB while the flipped alias lands in the Java heap). When both are
+         * mapped, the more native region wins; ties keep the standard flipped form. */
+        if (flip) {
+            int rf, rr;
+            dkr_alias_ranks((uintptr_t)flip, (uintptr_t)addr, &rf, &rr);
+            if (rr > rf) {
+                return dkr_retain_resolved_pointer((void *)(uintptr_t)addr);
+            }
+        }
+#endif
         return flip
             ? dkr_retain_resolved_pointer((void *)(uintptr_t)flip) : NULL;
     }
     if (addr != 0 && addr < 0x01000000u) {
         return dkr_retain_resolved_pointer((void *)(uintptr_t)addr);
     }
+#if defined(__ANDROID__)
+    /* Bit 31 clear and above the segment-token range: either an unflipped low host
+     * pointer or the flipped form of a high one (K0_TO_PHYSICAL of p >= 0x90000000). */
+    if (addr >= 0x10000000u) {
+        const uintptr_t alt = (uintptr_t)addr | 0x80000000u;
+        int ra, rr;
+        dkr_alias_ranks(alt, (uintptr_t)addr, &ra, &rr);
+        if (ra >= 0 && ra >= rr) {
+            return dkr_retain_resolved_pointer((void *)alt);
+        }
+        if (rr >= 0) {
+            return dkr_retain_resolved_pointer((void *)(uintptr_t)addr);
+        }
+    }
+#endif
 #endif
     r = gfx_resolve_segment_addr_bounded(
         addr, (uintptr_t)g_dkrArenaBase, (size_t)g_dkrArenaSize);
@@ -6864,6 +7003,25 @@ static void dkr_run_dl(Gfx *cmd, int depth, int limit) {
             uint8_t nopush = (uint8_t)C0(cmd, 16, 8);
             Gfx *sub = (Gfx *)dkr_resolve(cmd->words.w1);
             dkr_capture_nonarena_list(sub, 0);
+#if UINTPTR_MAX == UINT32_MAX && defined(__ANDROID__)
+            /* Safety net for 32-bit Android: a target that resolved to nothing but
+             * zeros while the unflipped word is a readable pointer with content is
+             * almost certainly the unflipped host pointer. */
+            if (sub != NULL && sub->words.w0 == 0 && sub->words.w1 == 0 &&
+                cmd->words.w1 >= 0x80000000u &&
+                dkr_host_addr_readable((uintptr_t)cmd->words.w1)) {
+                Gfx *raw = (Gfx *)(uintptr_t)cmd->words.w1;
+                if (raw->words.w0 != 0 || raw->words.w1 != 0) {
+                    static int warned;
+                    if (warned < 4) {
+                        warned++;
+                        fprintf(stderr, "[DL] token %08x resolved to an empty list; using the unflipped pointer (region ranking missed it)\n",
+                                (unsigned)cmd->words.w1);
+                    }
+                    sub = raw;
+                }
+            }
+#endif
             if (nopush == G_DL_NOPUSH) {
                 if (sub == NULL) {
                     /*
