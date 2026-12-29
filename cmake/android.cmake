@@ -8,9 +8,11 @@ if(NOT ANDROID_ABI IN_LIST MDKR_ANDROID_SUPPORTED_ABIS)
 endif()
 if(ANDROID_ABI STREQUAL "armeabi-v7a")
     add_compile_definitions(MDKR_ANDROID_ARMV7=1 bcmp=memcmp)
-    # Scalar/VFP baseline for project and dependencies, independent of NDK defaults.
-    add_compile_options(-mfpu=vfpv3-d16)
-    set(SDL_ARMNEON OFF CACHE BOOL "" FORCE)
+    # NEON and -O3 for project and dependencies, independent of NDK defaults. Every
+    # armeabi-v7a device able to run the minSdk (Android 8) has NEON; the previous
+    # scalar VFP baseline left the SIMD unit unused on Cortex-A53 cores.
+    add_compile_options(-mfpu=neon -O3)
+    set(SDL_ARMNEON ON CACHE BOOL "" FORCE)
 else()
     add_compile_definitions(MDKR_ANDROID_ARM64=1 bcmp=memcmp)
 endif()
