@@ -79,6 +79,13 @@ target_compile_definitions(GoldenBalloonXDelta PUBLIC
     XD3_ENCODER=0 XD3_MAIN=0 SECONDARY_LZMA=1 SECONDARY_DJW=1 SECONDARY_FGK=1
     HAVE_LZMA_H=1 XD3_HARDMAXWINSIZE=67108864 NOMINMAX)
 target_compile_definitions(GoldenBalloonXDelta PRIVATE LZMA_API_STATIC)
+if(NOT MSVC)
+    # xdelta3-fgk.h calls encoder-only helpers (xd3_encode_bit/xd3_flush_bits) from a
+    # function that is only referenced when XD3_ENCODER=1. Newer clang (NDK r28)
+    # rejects the implicit declaration. The function is static and unreferenced in
+    # this decoder-only build, so the compiler discards it.
+    target_compile_options(GoldenBalloonXDelta PRIVATE -Wno-implicit-function-declaration)
+endif()
 if(TARGET liblzma)
     target_link_libraries(GoldenBalloonXDelta PUBLIC liblzma)
 elseif(TARGET lzma)
