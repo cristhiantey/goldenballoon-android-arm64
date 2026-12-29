@@ -10,34 +10,43 @@ Microsoft. Lee **`DISCLAIMER.md`** antes de usarlo.
 > necesitas tu propia copia legal del juego, que la app lee en tu dispositivo.
 > La comprobación `tools/check_no_rom.sh` garantiza que el árbol está limpio.
 
-## Versión actual: V4.9
+## Versión actual: 5.0
 
-> **Nota de cambios V4.9:** el menú MULTIJUGADOR nativo ahora aparece
-> siempre (antes nacía oculto tras un ajuste de la interfaz y no se veía
-> ninguna opción de partida), la configuración de red desaparece de los
-> ajustes de Android porque todo es automático dentro del juego, arreglo
-> de Wi-Fi Direct (grupo anterior) y de Bluetooth (descubrimiento de
-> teléfonos cercanos), y servidor de matchmaking para Cloudflare Workers
-> gratuito y sin arranque en frío. El detalle completo está en
-> **`CHANGELOG_V4_9.md`**.
+> **Golden Balloon 5.0** ya está disponible en la sección
+> [Releases](https://github.com/cristhiantey/goldenballoon-android-arm64/releases),
+> donde están los cambios completos de esta versión. El proyecto no incluye
+> assets ni ROM: necesitas tu copia legítima del juego.
 
-- **Mods unificados**: tienda integrada, un solo botón «Instalar mod» que
-  detecta el tipo (pack, texturas, pista o parche Legacy), biblioteca de
-  ROMs e instalación en segundo plano.
-- **Modo gama baja**: perfil de gráficos mínimo para teléfonos sencillos.
-- Multijugador: menú siempre visible y correcciones de Wi-Fi Direct y
-  Bluetooth. **El online por internet sigue en desarrollo** y necesita el
-  servidor de señalización desplegado.
-- Base PATCH36: validación de ROMs modificadas por XDelta con localización
-  dinámica de la LUT, doble motor US 1.0 (`us.v77`) / US 1.1 (`us.v80`).
-- Cambios completos, verificación y créditos: **`CHANGELOG_V4_8.md`**.
+- **Interfaz premium violeta**, con la misma estructura de siempre y 37
+  iconos vectoriales nuevos.
+- **Desplegables suaves**, sin el fondo blanco de versiones anteriores.
+- **Idiomas**: español, inglés y portugués, con detección automática o
+  elección manual.
+- **Bienvenida de novedades** al actualizar, con aviso y descarga de la
+  actualización dentro de la propia app.
+- **Partida rápida** contra jugadores al azar y **sala con amigos** por
+  código.
+- **Multijugador online EXPERIMENTAL**, con servidor propio: puede fallar.
+  Para encontrarse, todas las personas deben usar la misma versión y la
+  misma ROM.
+
+## Imágenes de la interfaz
+
+![Inicio e idiomas](docs/images/01-inicio-idiomas.png)
+
+![Configuración](docs/images/02-configuracion.png)
+
+![Online P2P](docs/images/03-online-p2p.png)
+
+![Iconos vectoriales](docs/images/04-iconos-vectoriales.png)
 
 ## Multijugador online
 
-El emparejamiento por Internet necesita el servidor de señalización
-desplegado una vez (gratis). Sin ese paso, el online no puede funcionar:
-**`GUIA_DESPLIEGUE_SERVIDOR.md`**. El modo LAN/local y las salas con código
-entre amigos funcionan sin servidor.
+El multijugador online es **experimental** y puede fallar. Incluye partida
+rápida contra jugadores al azar y sala con amigos por código, con servidor
+propio creado para el proyecto. Para encontrarse, todas las personas deben
+usar la misma versión de la app y la misma ROM. El modo LAN/local sigue
+funcionando sin servidor.
 
 ## Compilar (Android)
 
@@ -66,6 +75,7 @@ firmadas con ella se instalan encima de la anterior sin error de firma.
 - `android/` — app Android (Java) y menú/hub del sistema.
 - `server/p2p-signaling/` — servidor de emparejamiento (Node, sin
   dependencias) con sus pruebas.
+- `docs/images/` — imágenes de la interfaz.
 - `tools/` — construcción, validación y guardas de publicación.
 - `tests/`, `test/` — suites de regresión.
 
@@ -81,9 +91,8 @@ en `NOTICE.md`.
 - **Autor y mantenedor:** Cristhiantey ([@cristhiantey](https://github.com/cristhiantey)), autor del proyecto Golden Balloon.
 - **Descompilación base:** comunidad de Diddy Kong Racing (DavidSM64 y
   contribuidores).
-- **V4.8/V4.9:** corrección de errores y del multijugador realizada por el
-  autor con asistencia de inteligencia artificial (Muse, de Meta) para la
-  auditoría y la corrección de código — ver `CHANGELOG_V4_9.md`.
+- Desarrollo realizado por el autor con la ayuda de la inteligencia
+  artificial.
 
 Se invita a la comunidad a crear sus propias versiones y mejoras a partir de
 este código, respetando `DISCLAIMER.md` y sin distribuir nunca la ROM ni
