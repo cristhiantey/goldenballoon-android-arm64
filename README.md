@@ -69,3 +69,5 @@ en `NOTICE.md`.
   contribuidores).
 - Desarrollo realizado por el autor con la ayuda de la inteligencia
   artificial.
+- 🙏 Créditos y agradecimientos a los creadores de los mods de la tienda integrada (catálogo DKR-R) y a cada autor de los personajes, texturas, pistas y paquetes disponibles en ella.
+
