@@ -3,6 +3,7 @@
 #include "memory.h"
 #include "PR/os_libc.h"
 #ifdef NATIVE_PORT
+#include <stdint.h>
 #include <stdio.h>
 #endif
 
@@ -43,6 +44,69 @@ s32 gHuftTablePos; // gzip_hufts
 #endif
 
 /******************************/
+
+#if defined(NATIVE_PORT) && defined(__ANDROID__) && UINTPTR_MAX == UINT32_MAX
+#include <dlfcn.h>
+#include <string.h>
+#include <zlib.h>
+
+/* 32-bit Android: the bit-at-a-time C inflate in hasm_native/inflate_native.c is
+ * 10-20x slower than zlib on a Cortex-A53 and dominated a profile of the main
+ * thread. Inflate the whole raw DEFLATE stream with the system libz.so (loaded at
+ * run time, so there is no link dependency). On any failure nothing shared is
+ * modified and the caller falls back to the original block decoder. */
+typedef int (*GzipZInitFn)(z_streamp, int, const char *, int);
+typedef int (*GzipZRunFn)(z_streamp, int);
+typedef int (*GzipZEndFn)(z_streamp);
+static GzipZInitFn sZInit;
+static GzipZRunFn sZRun;
+static GzipZEndFn sZEnd;
+static int sZState; // 0 = untried, 1 = ready, -1 = unavailable
+
+static int gzip_zlib_load(void) {
+    if (sZState == 0) {
+        void *h = dlopen("libz.so", RTLD_NOW);
+        if (h != NULL) {
+            sZInit = (GzipZInitFn)dlsym(h, "inflateInit2_");
+            sZRun = (GzipZRunFn)dlsym(h, "inflate");
+            sZEnd = (GzipZEndFn)dlsym(h, "inflateEnd");
+        }
+        sZState = (sZInit != NULL && sZRun != NULL && sZEnd != NULL) ? 1 : -1;
+    }
+    return sZState > 0;
+}
+
+// Returns 1 only when zlib reached Z_STREAM_END; then the shared decoder state is advanced.
+static int gzip_zlib_inflate_all(void) {
+    z_stream zs;
+    int ret;
+    size_t inUsed, outUsed;
+    if (gzip_inflate_input_end == NULL || gzip_inflate_input_end <= gzip_inflate_input ||
+        gzip_inflate_output_end <= gzip_inflate_output || !gzip_zlib_load()) {
+        return 0;
+    }
+    memset(&zs, 0, sizeof(zs));
+    if (sZInit(&zs, -15, ZLIB_VERSION, (int)sizeof(z_stream)) != Z_OK) {
+        return 0;
+    }
+    zs.next_in = (Bytef *)gzip_inflate_input;
+    zs.avail_in = (uInt)(gzip_inflate_input_end - gzip_inflate_input);
+    zs.next_out = (Bytef *)gzip_inflate_output;
+    zs.avail_out = (uInt)(gzip_inflate_output_end - gzip_inflate_output);
+    ret = sZRun(&zs, Z_FINISH);
+    inUsed = (size_t)(zs.next_in - (Bytef *)gzip_inflate_input);
+    outUsed = (size_t)(zs.next_out - (Bytef *)gzip_inflate_output);
+    sZEnd(&zs);
+    if (ret != Z_STREAM_END) {
+        return 0;
+    }
+    gzip_inflate_input += inUsed;
+    gzip_inflate_output += outUsed;
+    gzip_num_bits = 0;
+    gzip_bit_buffer = 0;
+    return 1;
+}
+#endif
 
 /**
  * Allocate space for the decompression heap and file header.
@@ -130,7 +194,14 @@ u8 *gzip_inflate_sized(u8 *compressedInput, u8 *decompressedOutput, s32 compress
     gzip_bit_buffer = 0;
     /* A rejected block ends the stream: past a decode error the bit position is
      * meaningless and continuing only lets a corrupt stream keep writing. */
-    while ((status = gzip_inflate_block()) > 0) {}
+#if defined(NATIVE_PORT) && defined(__ANDROID__) && UINTPTR_MAX == UINT32_MAX
+    if (gzip_zlib_inflate_all()) {
+        status = 0;
+    } else
+#endif
+    {
+        while ((status = gzip_inflate_block()) > 0) {}
+    }
     if (status < 0) {
         fprintf(stderr, "[GZIP] inflate rejected the stream at %p (status %d, %ld of %ld bytes)\n",
                 (void *) compressedInput, (int) status, (long) (gzip_inflate_output - decompressedOutput),
