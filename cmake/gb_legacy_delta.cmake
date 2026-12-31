@@ -52,10 +52,17 @@ function(gb_delta_lzma)
     set(XZ_TOOL_SCRIPTS OFF)
     set(XZ_TOOL_SYMLINKS OFF)
     set(XZ_DOC OFF)
+    # DOWNLOAD_EXTRACT_TIMESTAMP was added in CMake 3.24. Older CMake (e.g. 3.22,
+    # the version bundled with the Android SDK) swallows the unknown keyword into
+    # URL_HASH and fails with a misleading "malformed hash" error.
+    set(_gb_delta_xz_extract_args "")
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
+        set(_gb_delta_xz_extract_args DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    endif()
     FetchContent_Declare(gb_delta_xz
         URL https://codeload.github.com/tukaani-project/xz/tar.gz/refs/tags/v5.8.1
         URL_HASH SHA256=bdbc23fbf9098843357e71e49685724fda2c320c29cb1b25fd90505f14bb0b3d
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+        ${_gb_delta_xz_extract_args})
     FetchContent_MakeAvailable(gb_delta_xz)
     set(_gb_delta_lzma_api "${gb_delta_xz_SOURCE_DIR}/src/liblzma/api" PARENT_SCOPE)
 endfunction()
@@ -72,6 +79,13 @@ target_compile_definitions(GoldenBalloonXDelta PUBLIC
     XD3_ENCODER=0 XD3_MAIN=0 SECONDARY_LZMA=1 SECONDARY_DJW=1 SECONDARY_FGK=1
     HAVE_LZMA_H=1 XD3_HARDMAXWINSIZE=67108864 NOMINMAX)
 target_compile_definitions(GoldenBalloonXDelta PRIVATE LZMA_API_STATIC)
+if(NOT MSVC)
+    # xdelta3-fgk.h calls encoder-only helpers (xd3_encode_bit/xd3_flush_bits) from a
+    # function that is only referenced when XD3_ENCODER=1. Newer clang (NDK r28)
+    # rejects the implicit declaration. The function is static and unreferenced in
+    # this decoder-only build, so the compiler discards it.
+    target_compile_options(GoldenBalloonXDelta PRIVATE -Wno-implicit-function-declaration)
+endif()
 if(TARGET liblzma)
     target_link_libraries(GoldenBalloonXDelta PUBLIC liblzma)
 elseif(TARGET lzma)

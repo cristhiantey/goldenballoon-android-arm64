@@ -43,7 +43,7 @@ def build_sdk(sdk, jobs=2, release=False, native_dir=None, abis=None):
              f'-DCMAKE_MAKE_PROGRAM={ninja}',
              f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake',
              f'-DANDROID_ABI={abi}','-DANDROID_PLATFORM=android-26',
-             '-DANDROID_STL=c++_shared','-UANDROID_ARM_NEON',
+             '-DANDROID_STL=c++_shared','-DANDROID_ARM_NEON=ON',
              '-DCMAKE_BUILD_TYPE=RelWithDebInfo'])
         run([cmake,'--build',native,'--target','mdkr64','mdkr64_us10','-j',jobs])
         native_builds.append((abi,native))
